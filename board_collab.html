@@ -252,7 +252,7 @@
                 <input type="text" id="collab-name-input" class="bg-zinc-800 text-zinc-200 text-xs mono rounded px-2 py-1 border border-zinc-700 outline-none w-24" placeholder="Your name" title="Your Display Name">
                 <button id="btn-collab-toggle" class="control-btn !w-auto !h-7 px-2.5 text-xs mono font-bold text-cyan-400 hover:text-cyan-300" title="Connect / Disconnect P2P Room">Connect</button>
                 <button id="btn-collab-copy" class="control-btn !w-auto !h-7 px-2 text-xs mono text-green-400 hover:text-green-300" title="Copy Room Invite Link">Invite</button>
-                <button id="btn-collab-peers" class="control-btn !w-auto !h-7 px-2 text-xs mono text-amber-400 hover:text-amber-300 hidden" title="Manage Connected Peers (Host)">Peers (0)</button>
+                <button id="btn-collab-peers" class="control-btn !w-auto !h-7 px-2 text-xs mono text-cyan-400 hover:text-cyan-300 hidden" title="Manage Connected Peers (Host)">Peers (0)</button>
             </div>
         </div>
     </div>
@@ -403,7 +403,7 @@
         <div class="bg-zinc-900 border border-zinc-700 rounded-xl w-[500px] max-w-[94vw] max-h-[82vh] flex flex-col shadow-2xl overflow-hidden">
             <div class="p-4 border-b border-zinc-800 flex justify-between items-center bg-zinc-950/60">
                 <div>
-                    <h3 class="text-sm font-bold text-amber-400 mono">HOST MODERATION</h3>
+                    <h3 class="text-sm font-bold text-green-400 mono">HOST MODERATION</h3>
                     <p class="text-[11px] text-zinc-400 mt-0.5">Manage permissions, kick, or ban peers from this room.</p>
                 </div>
                 <button id="btn-close-peers-modal" class="text-zinc-400 hover:text-white p-1">✕</button>
@@ -423,9 +423,9 @@
 
     <!-- Import Conflict Modal -->
     <div id="import-conflict-modal" style="display: none;" class="fixed inset-0 bg-black/75 z-[10000] flex items-center justify-center backdrop-blur-sm">
-        <div class="bg-zinc-900 border border-amber-700/70 rounded-xl w-[440px] max-w-[92vw] flex flex-col shadow-2xl overflow-hidden">
+        <div class="bg-zinc-900 border border-zinc-700 rounded-xl w-[440px] max-w-[92vw] flex flex-col shadow-2xl overflow-hidden">
             <div class="p-4 border-b border-zinc-800 bg-zinc-950/60">
-                <h3 class="text-sm font-bold text-amber-400 mono">BOARD ALREADY EXISTS</h3>
+                <h3 class="text-sm font-bold text-green-400 mono">BOARD ALREADY EXISTS</h3>
             </div>
             <div class="p-4 space-y-4">
                 <p id="import-conflict-message" class="text-xs text-zinc-300 leading-relaxed"></p>
@@ -508,10 +508,10 @@
 
     <div id="alert-modal-overlay" style="display: none;" class="fixed top-0 left-0 w-full h-full bg-black/60 backdrop-blur-sm z-[20000] items-center justify-center">
         <div class="bg-zinc-900 border border-zinc-700 rounded-xl shadow-2xl p-6 w-full max-w-sm flex flex-col">
-            <h2 class="text-xl font-bold text-yellow-400 mb-4 mono">ATTENTION</h2>
+            <h2 class="text-xl font-bold text-green-400 mb-4 mono">ATTENTION</h2>
             <p id="alert-modal-message" class="text-white text-sm mb-6"></p>
             <div class="flex justify-end">
-                <button id="btn-close-alert" class="px-4 py-2 bg-yellow-600 hover:bg-yellow-500 text-white rounded text-sm transition-colors font-bold">OK</button>
+                <button id="btn-close-alert" class="px-4 py-2 bg-green-700 hover:bg-green-600 text-white rounded text-sm transition-colors font-bold mono">OK</button>
             </div>
         </div>
     </div>
@@ -3701,7 +3701,7 @@
                 if (peersBtn) peersBtn.classList.add('hidden');
             } else if (mode === 'connecting') {
                 statusEl.textContent = '● CONNECTING...';
-                statusEl.className = 'text-[10px] mono font-bold px-1.5 py-0.5 rounded bg-yellow-950/60 text-yellow-400 border border-yellow-800';
+                statusEl.className = 'text-[10px] mono font-bold px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-200 border border-zinc-600';
                 toggleBtn.textContent = 'Disconnect';
                 if (peersBtn) peersBtn.classList.add('hidden');
             } else {
@@ -3770,12 +3770,12 @@
                             <div class="flex items-center gap-2">
                                 <span style="width:10px;height:10px;border-radius:50%;background:${escapeHtml(color)};flex-shrink:0;"></span>
                                 <span class="text-xs font-bold text-white mono truncate">${escapeHtml(displayName)}</span>
-                                ${pm.viewOnly ? '<span class="text-[9px] mono px-1.5 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-800">VIEW ONLY</span>' : ''}
+                                ${pm.viewOnly ? '<span class="text-[9px] mono px-1.5 py-0.5 rounded bg-zinc-700 text-zinc-200 border border-zinc-600">VIEW ONLY</span>' : ''}
                             </div>
                             <div class="text-[10px] text-zinc-400 mono mt-0.5 truncate">IP: ${escapeHtml(pm.ip || 'hidden (mDNS/NAT)')} · ID: ${escapeHtml((pm.clientId || pid).slice(0, 12))}</div>
                         </div>
                         <div class="flex items-center gap-1.5 shrink-0">
-                            <button class="peer-perm-btn px-2 py-1 rounded text-[10px] mono font-bold border ${pm.viewOnly ? 'bg-green-900/50 text-green-300 border-green-700 hover:bg-green-800/60' : 'bg-amber-950/60 text-amber-300 border-amber-800 hover:bg-amber-900/60'}">${pm.viewOnly ? 'Allow Edit' : 'View Only'}</button>
+                            <button class="peer-perm-btn px-2 py-1 rounded text-[10px] mono font-bold border ${pm.viewOnly ? 'bg-green-900/50 text-green-300 border-green-700 hover:bg-green-800/60' : 'bg-zinc-700 text-zinc-200 border-zinc-600 hover:bg-zinc-600'}">${pm.viewOnly ? 'Allow Edit' : 'View Only'}</button>
                             <button class="peer-kick-btn px-2 py-1 rounded text-[10px] mono font-bold bg-zinc-700 text-zinc-200 hover:bg-zinc-600 border border-zinc-600">Kick</button>
                             <button class="peer-ban-btn px-2 py-1 rounded text-[10px] mono font-bold bg-red-950/80 text-red-300 hover:bg-red-900 border border-red-800">Ban IP</button>
                         </div>
