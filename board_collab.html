@@ -1092,8 +1092,12 @@
         function updateUndoRedoButtons() {
             const uBtn = document.getElementById('btn-undo');
             const rBtn = document.getElementById('btn-redo');
-            if (uBtn) uBtn.style.opacity = historyIndex > 0 ? '1' : '0.35';
-            if (rBtn) rBtn.style.opacity = historyIndex < historyStack.length - 1 ? '1' : '0.35';
+            const yCanU = window.collabCanUndo ? window.collabCanUndo() : null;
+            const yCanR = window.collabCanRedo ? window.collabCanRedo() : null;
+            const canU = yCanU !== null ? yCanU : (historyIndex > 0);
+            const canR = yCanR !== null ? yCanR : (historyIndex < historyStack.length - 1);
+            if (uBtn) uBtn.style.opacity = canU ? '1' : '0.35';
+            if (rBtn) rBtn.style.opacity = canR ? '1' : '0.35';
         }
 
         function applyHistorySnapshot(snap) {
@@ -1123,12 +1127,14 @@
         }
 
         function undo() {
+            if (window.collabUndo && window.collabUndo()) return;
             if (historyIndex <= 0) return;
             historyIndex--;
             applyHistorySnapshot(historyStack[historyIndex]);
         }
 
         function redo() {
+            if (window.collabRedo && window.collabRedo()) return;
             if (historyIndex >= historyStack.length - 1) return;
             historyIndex++;
             applyHistorySnapshot(historyStack[historyIndex]);
@@ -3853,6 +3859,7 @@
         let yConns = null;
         let yDraws = null;
         let yMeta = null;
+        let yUndoManager = null;
         let isApplyingRemote = false;
         let hasInitialSync = false;
         let pendingRemoteRender = false;
@@ -4057,6 +4064,26 @@
         };
 
         window.collabHasConnectedGuests = () => isHost && dataConns.size > 0;
+        window.collabCanUndo = () => (ydoc && yUndoManager) ? yUndoManager.canUndo() : null;
+        window.collabCanRedo = () => (ydoc && yUndoManager) ? yUndoManager.canRedo() : null;
+        window.collabUndo = () => {
+            if (!ydoc || !yUndoManager || !hasInitialSync) return false;
+            if (yUndoManager.canUndo()) {
+                yUndoManager.undo();
+                applyRemoteToBoard();
+                updateUndoRedoButtons();
+            }
+            return true;
+        };
+        window.collabRedo = () => {
+            if (!ydoc || !yUndoManager || !hasInitialSync) return false;
+            if (yUndoManager.canRedo()) {
+                yUndoManager.redo();
+                applyRemoteToBoard();
+                updateUndoRedoButtons();
+            }
+            return true;
+        };
 
         function applyRemoteToBoard() {
             if (!ydoc) return;
@@ -4485,6 +4512,10 @@
             setCollabStatus('connecting');
 
             const initYdoc = () => {
+                if (yUndoManager) {
+                    try { yUndoManager.destroy(); } catch (e) {}
+                    yUndoManager = null;
+                }
                 if (ydoc) {
                     try { ydoc.destroy(); } catch (e) {}
                 }
@@ -4493,6 +4524,14 @@
                 yConns = ydoc.getMap('connections');
                 yDraws = ydoc.getMap('drawings');
                 yMeta = ydoc.getMap('meta');
+
+                yUndoManager = new Y.UndoManager([yItems, yConns, yDraws], {
+                    trackedOrigins: new Set(['local']),
+                    captureTimeout: 300
+                });
+                yUndoManager.on('stack-item-added', updateUndoRedoButtons);
+                yUndoManager.on('stack-item-popped', updateUndoRedoButtons);
+                yUndoManager.on('stack-cleared', updateUndoRedoButtons);
 
                 ydoc.on('update', (update, origin) => {
                     if (origin === 'remote') {
@@ -4536,6 +4575,7 @@
                 hasInitialSync = true;
                 // Seed Yjs with current local board so joining guests receive it immediately
                 window.collabSyncLocalToYjs();
+                if (yUndoManager) yUndoManager.clear();
                 setCollabStatus('online');
             });
             peer.on('connection', (conn) => {
@@ -4567,10 +4607,15 @@
                 try { peer.destroy(); } catch (e) {}
                 peer = null;
             }
+            if (yUndoManager) {
+                try { yUndoManager.destroy(); } catch (e) {}
+                yUndoManager = null;
+            }
             if (ydoc) {
                 try { ydoc.destroy(); } catch (e) {}
                 ydoc = null;
             }
+            updateUndoRedoButtons();
             if (cursorsLayer) cursorsLayer.innerHTML = '';
             setCollabStatus('offline');
             if (wasGuest) {
