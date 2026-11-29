@@ -500,14 +500,20 @@ const GAME_DATA = {"images": {"382": "data:image/png;base64,iVBORw0KGgoAAAANSUhE
             }
         }
 
-        // 2. Pirate Cove Curtains (Active 3)
-        for (const c of GAME_DATA.curtains) {
-            if (c.x + c.w <= camX || c.x >= camX + 1024) continue;
-            const im = images[784];
-            if (im && im.complete) ctx.drawImage(im, c.x - camX, c.y);
+        // Exact instances_dump.json Z-order on layer 0:
+        // [5] bear (Foxy) -> [16] man -> [24] controls -> [44] Active (Banner) -> [48,49] Active 3 (Curtains) -> [50] arrow -> [53..57] Active 7 (Kids)
+
+        // 2. Foxy (bear, index 5)
+        const fImgId = (foxyDir === 16)
+            ? (foxyFrame === 0 ? 722 : 726)
+            : (foxyFrame === 0 ? 682 : 694);
+        const fImg = images[fImgId];
+        if (fImg && fImg.complete) {
+            const hs = GAME_DATA.hotspots[fImgId] || [fImg.width / 2, fImg.height / 2];
+            ctx.drawImage(fImg, (foxyX - camX) - hs[0], foxyY - hs[1]);
         }
 
-        // 3. Purple Guy (man) on Round 3 (cycles === 2) in Pirate Cove
+        // 3. Purple Guy (man, index 16) on Round 3 (cycles === 2) in Pirate Cove
         if (cycles >= 2 && camX === 0) {
             const mImg = images[799];
             if (mImg && mImg.complete) {
@@ -515,27 +521,12 @@ const GAME_DATA = {"images": {"382": "data:image/png;base64,iVBORw0KGgoAAAANSUhE
             }
         }
 
-        // 4. Kids (Active 7): happy (794) on cycles 0-1, sad/dead (384) on cycle 2
-        const kidImgId = (cycles >= 2) ? 384 : 794;
-        const kidImg = images[kidImgId];
-        if (kidImg && kidImg.complete) {
-            for (const k of GAME_DATA.kids) {
-                if (k.x + k.w <= camX || k.x >= camX + 1024) continue;
-                ctx.drawImage(kidImg, k.x - camX, k.y);
-            }
+        // 4. Controls (index 24)
+        if (camX === 0 && phase === 1 && controlsVisible && images[646] && images[646].complete) {
+            ctx.drawImage(images[646], GAME_DATA.controlsPos.x, GAME_DATA.controlsPos.y);
         }
 
-        // 5. Controls & Arrow in Pirate Cove
-        if (camX === 0 && phase === 1) {
-            if (controlsVisible && images[646] && images[646].complete) {
-                ctx.drawImage(images[646], GAME_DATA.controlsPos.x, GAME_DATA.controlsPos.y);
-            }
-            if (images[787] && images[787].complete) {
-                ctx.drawImage(images[787], GAME_DATA.arrowPos.x, GAME_DATA.arrowPos.y);
-            }
-        }
-
-        // 6. Banner (Get Ready! / Go! Go! Go! / Hooray!)
+        // 5. Banner (Active, index 44: Get Ready! / Go! Go! Go! / Hooray!)
         if (camX === 0 || phase === 2) {
             let bId = 783;
             if (phase === 1) bId = (bannerFrame === 0) ? 790 : 791;
@@ -546,14 +537,26 @@ const GAME_DATA = {"images": {"382": "data:image/png;base64,iVBORw0KGgoAAAANSUhE
             }
         }
 
-        // 7. Foxy (bear)
-        const fImgId = (foxyDir === 16)
-            ? (foxyFrame === 0 ? 722 : 726)
-            : (foxyFrame === 0 ? 682 : 694);
-        const fImg = images[fImgId];
-        if (fImg && fImg.complete) {
-            const hs = GAME_DATA.hotspots[fImgId] || [fImg.width / 2, fImg.height / 2];
-            ctx.drawImage(fImg, (foxyX - camX) - hs[0], foxyY - hs[1]);
+        // 6. Pirate Cove Curtains (Active 3, indices 48-49)
+        for (const c of GAME_DATA.curtains) {
+            if (c.x + c.w <= camX || c.x >= camX + 1024) continue;
+            const im = images[784];
+            if (im && im.complete) ctx.drawImage(im, c.x - camX, c.y);
+        }
+
+        // 7. Arrow (index 50 — drawn above Foxy in the original MFA)
+        if (camX === 0 && phase === 1 && images[787] && images[787].complete) {
+            ctx.drawImage(images[787], GAME_DATA.arrowPos.x, GAME_DATA.arrowPos.y);
+        }
+
+        // 8. Kids (Active 7, indices 53-57): happy (794) on cycles 0-1, sad/dead (384) on cycle 2
+        const kidImgId = (cycles >= 2) ? 384 : 794;
+        const kidImg = images[kidImgId];
+        if (kidImg && kidImg.complete) {
+            for (const k of GAME_DATA.kids) {
+                if (k.x + k.w <= camX || k.x >= camX + 1024) continue;
+                ctx.drawImage(kidImg, k.x - camX, k.y);
+            }
         }
 
         // 8. Fireworks (pop)
