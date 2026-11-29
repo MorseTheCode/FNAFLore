@@ -683,6 +683,7 @@
             renderBoardSelector();
             resetView();
             if (window.collabSyncLocalToYjs) window.collabSyncLocalToYjs();
+            if (window.collabClearUndoHistory) window.collabClearUndoHistory();
         }
 
         function createNewBoard() {
@@ -709,6 +710,7 @@
             saveState();
             renderBoardSelector();
             resetView();
+            if (window.collabClearUndoHistory) window.collabClearUndoHistory();
         }
 
         function renameCurrentBoard() {
@@ -1992,7 +1994,9 @@
                     state.isResizing = true;
                     state.contextTargetId = item.id;
                     state.startX = e.clientX; state.startY = e.clientY;
+                    state.dragStartWorld = screenToWorld(e.clientX, e.clientY);
                     state.nodeStartX = el.offsetWidth; state.nodeStartY = el.offsetHeight;
+                    document.body.classList.add('dragging-mode');
                 });
             }
 
@@ -2709,6 +2713,8 @@
                 state.isPanning = true;
                 state.startX = e.clientX - state.panX;
                 state.startY = e.clientY - state.panY;
+                state.lastClientX = e.clientX;
+                state.lastClientY = e.clientY;
                 container.style.cursor = 'grabbing';
                 document.body.classList.add('dragging-mode');
             } 
@@ -2799,13 +2805,21 @@
             }
 
             if (state.isPanning) {
-                state.panX = e.clientX - state.startX;
-                state.panY = e.clientY - state.startY;
+                if (typeof state.lastClientX === 'number') {
+                    state.panX += (e.clientX - state.lastClientX);
+                    state.panY += (e.clientY - state.lastClientY);
+                } else {
+                    state.panX = e.clientX - state.startX;
+                    state.panY = e.clientY - state.startY;
+                }
+                state.lastClientX = e.clientX;
+                state.lastClientY = e.clientY;
                 updateTransform();
             } 
             else if (state.isDragging) {
-                const dx = (e.clientX - state.startX) / state.scale;
-                const dy = (e.clientY - state.startY) / state.scale;
+                const startW = state.dragStartWorld || screenToWorld(state.startX, state.startY);
+                const dx = worldPos.x - startW.x;
+                const dy = worldPos.y - startW.y;
                 
                 state.selectedItemIds.forEach(id => {
                     const item = boardData.items.find(i => i.id === id);
@@ -2839,8 +2853,9 @@
                 updateMinimap();
             }
             else if (state.isResizing) {
-                const dx = (e.clientX - state.startX) / state.scale;
-                const dy = (e.clientY - state.startY) / state.scale;
+                const startW = state.dragStartWorld || screenToWorld(state.startX, state.startY);
+                const dx = worldPos.x - startW.x;
+                const dy = worldPos.y - startW.y;
                 const item = boardData.items.find(i => i.id === state.contextTargetId);
                 const el = domItems.get(item.id);
                 
@@ -2880,7 +2895,8 @@
         }
 
         function handleMouseUp(e) {
-            if (state.isDragging || state.isResizing || state.isMovingTimelineEvent || state.isResizingTimelineEvent) {
+            const wasMutatingDrag = state.isDragging || state.isResizing || state.isMovingTimelineEvent || state.isResizingTimelineEvent;
+            if (wasMutatingDrag) {
                 saveState();
             }
             
@@ -2919,6 +2935,9 @@
             if (!state.isConnectingFromMenu) {
                 container.style.cursor = state.cursorMode === 'move' ? 'grab' : (state.cursorMode === 'select' ? 'crosshair' : 'none');
             }
+            if (wasMutatingDrag && window.collabFlushPendingRemote) {
+                window.collabFlushPendingRemote();
+            }
         }
 
         function handleWheel(e) { e.preventDefault(); zoom(e.deltaY > 0 ? -0.1 : 0.1, e.clientX, e.clientY); }
@@ -2942,6 +2961,7 @@
             }
             
             state.isDragging = true; state.startX = e.clientX; state.startY = e.clientY;
+            state.dragStartWorld = screenToWorld(e.clientX, e.clientY);
             document.body.classList.add('dragging-mode');
             
             state.draggedFrameChildren = [];
@@ -3589,8 +3609,45 @@
             
             state.panX = x - (x - state.panX) * (state.scale / oldScale);
             state.panY = y - (y - state.panY) * (state.scale / oldScale);
-            
+
             updateTransform();
+
+            if (state.isDragging) {
+                const worldPos = screenToWorld(mouseX, mouseY);
+                const startW = state.dragStartWorld || worldPos;
+                const dx = worldPos.x - startW.x;
+                const dy = worldPos.y - startW.y;
+                state.selectedItemIds.forEach(id => {
+                    const item = boardData.items.find(i => i.id === id);
+                    if (item && !item.locked && typeof item._startX === 'number') {
+                        let newX = item._startX + dx; let newY = item._startY + dy;
+                        if (state.snapToGrid) {
+                            newX = Math.round(newX / GRID_SIZE) * GRID_SIZE;
+                            newY = Math.round(newY / GRID_SIZE) * GRID_SIZE;
+                        }
+                        item.x = newX; item.y = newY;
+                        const el = domItems.get(id);
+                        if (el) el.style.transform = `translate(${item.x}px, ${item.y}px)`;
+                    }
+                });
+                if (state.draggedFrameChildren && state.draggedFrameChildren.length > 0) {
+                    state.draggedFrameChildren.forEach(cid => {
+                        const child = boardData.items.find(i => i.id === cid);
+                        if (child && !child.locked && !state.selectedItemIds.has(cid) && typeof child._startX === 'number') {
+                            let newX = child._startX + dx; let newY = child._startY + dy;
+                            if (state.snapToGrid) {
+                                newX = Math.round(newX / GRID_SIZE) * GRID_SIZE;
+                                newY = Math.round(newY / GRID_SIZE) * GRID_SIZE;
+                            }
+                            child.x = newX; child.y = newY;
+                            const el = domItems.get(cid);
+                            if (el) el.style.transform = `translate(${child.x}px, ${child.y}px)`;
+                        }
+                    });
+                }
+                updateConnections();
+                updateTransform();
+            }
         }
 
         let lastImgResScale = 1;
@@ -4027,19 +4084,39 @@
             });
         }
 
-        function syncMapDiff(ymap, list) {
+        const lastLocalMaps = {
+            items: new Map(),
+            connections: new Map(),
+            drawings: new Map()
+        };
+
+        function refreshLastLocalMaps() {
+            lastLocalMaps.items.clear();
+            lastLocalMaps.connections.clear();
+            lastLocalMaps.drawings.clear();
+            (boardData.items || []).forEach(o => { if (o && o.id) lastLocalMaps.items.set(o.id, JSON.stringify(o)); });
+            (boardData.connections || []).forEach(o => { if (o && o.id) lastLocalMaps.connections.set(o.id, JSON.stringify(o)); });
+            (boardData.drawings || []).forEach(o => { if (o && o.id) lastLocalMaps.drawings.set(o.id, JSON.stringify(o)); });
+        }
+
+        function syncMapDiff(ymap, list, lastMap) {
             const incoming = new Map();
             (list || []).forEach(obj => {
                 if (obj && obj.id) incoming.set(obj.id, obj);
             });
-            for (const key of Array.from(ymap.keys())) {
-                if (!incoming.has(key)) ymap.delete(key);
+            // Only delete keys that we previously had locally and explicitly removed
+            for (const key of Array.from(lastMap.keys())) {
+                if (!incoming.has(key)) {
+                    ymap.delete(key);
+                    lastMap.delete(key);
+                }
             }
+            // Only write keys that actually changed locally since our last sync/apply
             incoming.forEach((obj, id) => {
                 const serialized = JSON.stringify(obj);
-                const prev = ymap.get(id);
-                if (!prev || JSON.stringify(prev) !== serialized) {
+                if (lastMap.get(id) !== serialized) {
                     ymap.set(id, JSON.parse(serialized));
+                    lastMap.set(id, serialized);
                 }
             });
         }
@@ -4053,9 +4130,9 @@
         window.collabSyncLocalToYjs = function() {
             if (!ydoc || !peer || !hasInitialSync || isApplyingRemote) return;
             ydoc.transact(() => {
-                syncMapDiff(yItems, boardData.items);
-                syncMapDiff(yConns, boardData.connections);
-                syncMapDiff(yDraws, boardData.drawings);
+                syncMapDiff(yItems, boardData.items, lastLocalMaps.items);
+                syncMapDiff(yConns, boardData.connections, lastLocalMaps.connections);
+                syncMapDiff(yDraws, boardData.drawings, lastLocalMaps.drawings);
                 const activeName = getActiveBoardName();
                 if (yMeta && yMeta.get('boardName') !== activeName) {
                     yMeta.set('boardName', activeName);
@@ -4063,6 +4140,17 @@
             }, 'local');
         };
 
+        window.collabFlushPendingRemote = () => {
+            if (pendingRemoteRender && ydoc) {
+                pendingRemoteRender = false;
+                applyRemoteToBoard();
+            }
+        };
+
+        window.collabClearUndoHistory = () => {
+            if (yUndoManager) yUndoManager.clear();
+            updateUndoRedoButtons();
+        };
         window.collabHasConnectedGuests = () => isHost && dataConns.size > 0;
         window.collabCanUndo = () => (ydoc && yUndoManager) ? yUndoManager.canUndo() : null;
         window.collabCanRedo = () => (ydoc && yUndoManager) ? yUndoManager.canRedo() : null;
@@ -4087,11 +4175,22 @@
 
         function applyRemoteToBoard() {
             if (!ydoc) return;
+            if (
+                state.isDragging ||
+                state.isResizing ||
+                state.isMovingTimelineEvent ||
+                state.isResizingTimelineEvent ||
+                (document.activeElement && document.activeElement.isContentEditable)
+            ) {
+                pendingRemoteRender = true;
+                return;
+            }
             isApplyingRemote = true;
             try {
                 boardData.items = Array.from(yItems.values()).map(v => JSON.parse(JSON.stringify(v)));
                 boardData.connections = Array.from(yConns.values()).map(v => JSON.parse(JSON.stringify(v)));
                 boardData.drawings = Array.from(yDraws.values()).map(v => JSON.parse(JSON.stringify(v)));
+                refreshLastLocalMaps();
                 const remoteName = yMeta ? yMeta.get('boardName') : null;
                 if (remoteName && typeof remoteName === 'string') {
                     if (isHost) {
@@ -4120,10 +4219,6 @@
                     idbSetBoard(key, snap, now).catch(() => {});
                 }
 
-                if (document.activeElement && document.activeElement.isContentEditable) {
-                    pendingRemoteRender = true;
-                    return;
-                }
                 renderAll(true);
                 updateSidebar();
             } finally {
@@ -4133,11 +4228,9 @@
 
         document.addEventListener('focusout', () => {
             if (pendingRemoteRender) {
-                pendingRemoteRender = false;
                 setTimeout(() => {
                     if (!document.activeElement || !document.activeElement.isContentEditable) {
-                        renderAll(true);
-                        updateSidebar();
+                        if (window.collabFlushPendingRemote) window.collabFlushPendingRemote();
                     }
                 }, 50);
             }
@@ -4520,6 +4613,9 @@
                     try { ydoc.destroy(); } catch (e) {}
                 }
                 ydoc = new Y.Doc();
+                lastLocalMaps.items.clear();
+                lastLocalMaps.connections.clear();
+                lastLocalMaps.drawings.clear();
                 yItems = ydoc.getMap('items');
                 yConns = ydoc.getMap('connections');
                 yDraws = ydoc.getMap('drawings');
@@ -4563,6 +4659,10 @@
                 });
                 peer.on('error', (err) => {
                     console.warn('PeerJS guest error:', err);
+                    if (err && (err.type === 'peer-unavailable' || err.type === 'network' || err.type === 'server-error')) {
+                        disconnectRoom();
+                        showAlert('Could not connect to the host. They may have closed the room or gone offline.');
+                    }
                 });
             };
 
@@ -4600,6 +4700,9 @@
             peerMeta.clear();
             peerAssignedColors.clear();
             pendingChunks.clear();
+            lastLocalMaps.items.clear();
+            lastLocalMaps.connections.clear();
+            lastLocalMaps.drawings.clear();
             hasInitialSync = false;
             setViewOnlyMode(false);
             if (peersModal) peersModal.style.display = 'none';
