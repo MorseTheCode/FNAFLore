@@ -567,19 +567,19 @@ const GAME_DATA = {"images": {"382": "data:image/png;base64,iVBORw0KGgoAAAANSUhE
             }
         }
 
-        // 9. Withered Foxy Jumpscare (attack animation)
+        // 9. Original FNaF 2 Scanlines Overlay (636.png, layer 1)
+        const scanImg = images[636];
+        if (scanImg && scanImg.complete) {
+            ctx.drawImage(scanImg, 0, 0, 1024, 768);
+        }
+
+        // 10. Withered Foxy Jumpscare (attack animation, layer 2 — in front of CRT scanlines)
         if (phase === 3) {
             const jId = JUMPSCARE_FRAMES[Math.min(jumpscareIdx, JUMPSCARE_FRAMES.length - 1)];
             const jImg = images[jId];
             if (jImg && jImg.complete) {
                 ctx.drawImage(jImg, 0, 0, 1024, 768);
             }
-        }
-
-        // 10. Original FNaF 2 Scanlines Overlay (636.png)
-        const scanImg = images[636];
-        if (scanImg && scanImg.complete) {
-            ctx.drawImage(scanImg, 0, 0, 1024, 768);
         }
     }
 
