@@ -251,7 +251,8 @@
                 <span id="collab-status" class="text-[10px] mono font-bold px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400 border border-zinc-700">● OFFLINE</span>
                 <input type="text" id="collab-room-input" class="bg-zinc-800 text-cyan-300 text-xs mono rounded px-1.5 py-1 border border-zinc-700 outline-none w-24" placeholder="room-id" title="P2P Room ID">
                 <input type="text" id="collab-name-input" class="bg-zinc-800 text-zinc-200 text-xs mono rounded px-1.5 py-1 border border-zinc-700 outline-none w-20" placeholder="Name" title="Your Display Name">
-                <button id="btn-collab-toggle" class="control-btn !w-auto !h-7 px-2 text-xs mono font-bold text-cyan-400 hover:text-cyan-300" title="Connect / Disconnect P2P Room">Connect</button>
+                <button id="btn-collab-toggle" class="control-btn !w-auto !h-7 px-2 text-xs mono font-bold text-cyan-400 hover:text-cyan-300" title="Connect / Disconnect (Host transfers to best editor)">Connect</button>
+                <button id="btn-collab-stop-host" class="control-btn !w-auto !h-7 px-2 text-xs mono font-bold text-red-400 hover:text-red-300 hidden" title="Stop Hosting (Disconnects everyone)">Stop Host</button>
                 <button id="btn-collab-copy" class="control-btn !w-auto !h-7 px-2 text-xs mono text-green-400 hover:text-green-300" title="Copy Room Invite Link">Invite</button>
                 <label class="inline-flex items-center gap-1 px-1.5 text-[11px] mono text-zinc-300 cursor-pointer select-none" title="Show this room in Public Boards list (Firebase)">
                     <input type="checkbox" id="collab-public-check" class="accent-green-500 cursor-pointer">
@@ -3897,6 +3898,7 @@
         const roomInput = document.getElementById('collab-room-input');
         const statusEl = document.getElementById('collab-status');
         const toggleBtn = document.getElementById('btn-collab-toggle');
+        const stopHostBtn = document.getElementById('btn-collab-stop-host');
         const copyBtn = document.getElementById('btn-collab-copy');
         const peersBtn = document.getElementById('btn-collab-peers');
         const peersModal = document.getElementById('collab-peers-modal');
@@ -4264,11 +4266,13 @@
                 statusEl.textContent = '● OFFLINE';
                 statusEl.className = 'text-[10px] mono font-bold px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400 border border-zinc-700';
                 toggleBtn.textContent = 'Connect';
+                if (stopHostBtn) stopHostBtn.classList.add('hidden');
                 if (peersBtn) peersBtn.classList.add('hidden');
             } else if (mode === 'connecting') {
                 statusEl.textContent = '● CONNECTING...';
                 statusEl.className = 'text-[10px] mono font-bold px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-200 border border-zinc-600';
                 toggleBtn.textContent = 'Disconnect';
+                if (stopHostBtn) stopHostBtn.classList.add('hidden');
                 if (peersBtn) peersBtn.classList.add('hidden');
             } else {
                 const others = dataConns.size;
@@ -4278,6 +4282,7 @@
                     ? 'text-[10px] mono font-bold px-1.5 py-0.5 rounded bg-green-900/50 text-green-400 border border-green-700'
                     : 'text-[10px] mono font-bold px-1.5 py-0.5 rounded bg-cyan-950/60 text-cyan-400 border border-cyan-800';
                 toggleBtn.textContent = 'Disconnect';
+                if (stopHostBtn) stopHostBtn.classList.toggle('hidden', !isHost);
                 if (peersBtn) {
                     peersBtn.classList.toggle('hidden', !isHost);
                     peersBtn.textContent = `Peers (${others})`;
@@ -4297,23 +4302,30 @@
                             activePair = r;
                         }
                     });
-                    if (activePair && activePair.remoteCandidateId) {
-                        const rc = stats.get(activePair.remoteCandidateId);
-                        const ip = rc && (rc.address || rc.ip);
-                        if (ip && !ip.endsWith('.local')) {
-                            const pm = peerMeta.get(conn.peer) || { name: 'Peer', clientId: '', ip: null, viewOnly: false };
-                            pm.ip = ip;
+                    if (activePair) {
+                        const pm = peerMeta.get(conn.peer) || { name: 'Peer', clientId: '', ip: null, viewOnly: false, rtt: Infinity };
+                        if (typeof activePair.currentRoundTripTime === 'number') {
+                            pm.rtt = activePair.currentRoundTripTime;
                             peerMeta.set(conn.peer, pm);
-                            if (isHost && isBannedPeer(ip, pm.clientId)) {
-                                try { conn.send({ type: 'banned', reason: 'You are banned from this room.' }); } catch (e) {}
-                                setTimeout(() => { try { conn.close(); } catch (e) {} }, 50);
-                                return;
+                        }
+                        if (activePair.remoteCandidateId) {
+                            const rc = stats.get(activePair.remoteCandidateId);
+                            const ip = rc && (rc.address || rc.ip);
+                            if (ip && !ip.endsWith('.local')) {
+                                pm.ip = ip;
+                                peerMeta.set(conn.peer, pm);
+                                if (isHost && isBannedPeer(ip, pm.clientId)) {
+                                    try { conn.send({ type: 'banned', reason: 'You are banned from this room.' }); } catch (e) {}
+                                    setTimeout(() => { try { conn.close(); } catch (e) {} }, 50);
+                                    return;
+                                }
+                                if (peersModal && peersModal.style.display === 'flex') renderPeersModal();
                             }
-                            if (peersModal && peersModal.style.display === 'flex') renderPeersModal();
                         }
                     }
                 }).catch(() => {});
             };
+            conn._refreshStats = checkStats;
             setTimeout(checkStats, 600);
             setTimeout(checkStats, 2000);
         }
@@ -4775,7 +4787,6 @@
                     const pc = conn.peerConnection;
                     const checkIce = () => {
                         const st = pc.iceConnectionState;
-                        console.info('[Collab] ICE state with', conn.peer, ':', st);
                         if (st === 'failed' || st === 'closed') {
                             handlePeerDisconnect();
                         } else if (st === 'disconnected') {
@@ -4874,8 +4885,29 @@
                     openJoinPasswordModal(retryRoom, retryRoom, msg.reason || 'Incorrect password.');
                 } else if (msg.type === 'permission') {
                     setViewOnlyMode(!!msg.viewOnly);
-                } else if (msg.type === 'kicked' || msg.type === 'banned') {
-                    const reason = msg.reason || (msg.type === 'banned' ? 'You were banned by the host.' : 'You were kicked by the host.');
+                } else if (msg.type === 'promote-host') {
+                    const nextRoom = msg.nextRoomId;
+                    const wasPublic = !!msg.wasPublic;
+                    disconnectRoom(true);
+                    if (nextRoom) {
+                        roomInput.value = nextRoom;
+                        if (publicCheck) publicCheck.checked = wasPublic;
+                        setTimeout(() => {
+                            connectRoom(nextRoom, false, true);
+                        }, 150);
+                    }
+                } else if (msg.type === 'host-migrating') {
+                    const nextRoom = msg.nextRoomId;
+                    disconnectRoom(true);
+                    setCollabStatus('connecting');
+                    if (nextRoom) {
+                        roomInput.value = nextRoom;
+                        setTimeout(() => {
+                            connectRoom(nextRoom, true, true);
+                        }, 900);
+                    }
+                } else if (msg.type === 'room-closed' || msg.type === 'kicked' || msg.type === 'banned') {
+                    const reason = msg.reason || (msg.type === 'banned' ? 'You were banned by the host.' : (msg.type === 'room-closed' ? 'The host stopped hosting this room.' : 'You were kicked by the host.'));
                     disconnectRoom();
                     showAlert(reason);
                 } else if (msg.type === 'yjs-req-sync') {
@@ -4964,8 +4996,8 @@
             conn.on('error', handlePeerDisconnect);
         }
 
-        function connectRoom(roomId, asGuestOnly = false) {
-            disconnectRoom();
+        function connectRoom(roomId, asGuestOnly = false, preserveLocalView = false) {
+            disconnectRoom(preserveLocalView);
             const cleanRoom = (roomId || '').trim().replace(/[^a-zA-Z0-9_-]/g, '-');
             if (!cleanRoom) {
                 showAlert('Please enter a valid Room ID.');
@@ -5015,13 +5047,10 @@
             };
 
             const PEER_OPTIONS = {
-                debug: 1,
                 config: {
-                    iceCandidatePoolSize: 10,
                     iceServers: [
                         { urls: 'stun:stun.l.google.com:19302' },
                         { urls: 'stun:stun1.l.google.com:19302' },
-                        { urls: 'stun:stun2.l.google.com:19302' },
                         { urls: 'stun:stun.cloudflare.com:3478' }
                     ]
                 }
@@ -5036,10 +5065,8 @@
                 initYdoc();
                 peer = new Peer(PEER_OPTIONS);
                 let connectTimer = null;
-                let peerOpened = false;
                 let lastIceState = 'new';
                 peer.on('open', () => {
-                    peerOpened = true;
                     console.info('[Collab] Guest peer open, connecting to', hostPeerId);
                     const conn = peer.connect(hostPeerId);
                     setupDataConn(conn);
@@ -5119,7 +5146,65 @@
             });
         }
 
-        function disconnectRoom() {
+        function pickBestHostCandidate() {
+            let bestPid = null;
+            let bestRtt = Infinity;
+            dataConns.forEach((conn, pid) => {
+                if (!isConnReady(conn)) return;
+                const pm = peerMeta.get(pid);
+                if (!pm) return;
+                if (hostPassword && !pm.authenticated) return;
+                if (pm.viewOnly) return;
+                const rtt = typeof pm.rtt === 'number' ? pm.rtt : 999;
+                if (bestPid === null || rtt < bestRtt) {
+                    bestRtt = rtt;
+                    bestPid = pid;
+                }
+            });
+            return bestPid;
+        }
+
+        function leaveAndTransferHost() {
+            if (!isHost || !peer) {
+                disconnectRoom();
+                return;
+            }
+            const bestPid = pickBestHostCandidate();
+            if (!bestPid) {
+                disconnectRoom();
+                return;
+            }
+            const nextRoomId = 'fnaf-' + Math.random().toString(36).slice(2, 7);
+            const wasPublic = !!(publicCheck && publicCheck.checked);
+            const bestConn = dataConns.get(bestPid);
+            if (bestConn && isConnReady(bestConn)) {
+                try {
+                    bestConn.send({ type: 'promote-host', nextRoomId, wasPublic });
+                } catch (e) {}
+            }
+            dataConns.forEach((c, pid) => {
+                if (pid !== bestPid && isConnReady(c)) {
+                    try { c.send({ type: 'host-migrating', nextRoomId }); } catch (e) {}
+                }
+            });
+            removePublicRoom(currentPublishedRoomId, false);
+            setTimeout(() => {
+                disconnectRoom();
+            }, 180);
+        }
+
+        function stopHosting() {
+            if (!isHost || !peer) {
+                disconnectRoom();
+                return;
+            }
+            broadcastMsg({ type: 'room-closed', reason: 'The host stopped hosting this room.' });
+            setTimeout(() => {
+                disconnectRoom();
+            }, 120);
+        }
+
+        function disconnectRoom(preserveBoard = false) {
             const wasGuest = !isHost && !!peer;
             const wasHost = isHost && !!peer;
             if (wasHost && roomInput && roomInput.value) {
@@ -5170,16 +5255,24 @@
             updateUndoRedoButtons();
             if (cursorsLayer) cursorsLayer.innerHTML = '';
             setCollabStatus('offline');
-            if (wasGuest) {
+            if (wasGuest && !preserveBoard) {
                 boardData = { items: [], connections: [], drawings: [] };
                 loadState();
             }
         }
 
         toggleBtn.addEventListener('click', () => {
-            if (peer) disconnectRoom();
-            else connectRoom(roomInput.value);
+            if (peer) {
+                if (isHost) leaveAndTransferHost();
+                else disconnectRoom();
+            } else {
+                connectRoom(roomInput.value);
+            }
         });
+
+        if (stopHostBtn) {
+            stopHostBtn.addEventListener('click', stopHosting);
+        }
 
         copyBtn.addEventListener('click', () => {
             const cleanRoom = (roomInput.value || '').trim().replace(/[^a-zA-Z0-9_-]/g, '-');
@@ -5321,6 +5414,7 @@
             dataConns.forEach((c) => {
                 if (isConnReady(c)) {
                     try { c.send({ type: 'ping' }); } catch (e) {}
+                    if (c._refreshStats) c._refreshStats();
                 } else if (c.peerConnection && (c.peerConnection.iceConnectionState === 'failed' || c.peerConnection.iceConnectionState === 'closed') && c._forceDisconnect) {
                     c._forceDisconnect();
                     try { c.close(); } catch (e) {}
