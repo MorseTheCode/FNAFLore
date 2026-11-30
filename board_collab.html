@@ -4773,6 +4773,7 @@
                     const pc = conn.peerConnection;
                     const checkIce = () => {
                         const st = pc.iceConnectionState;
+                        console.info('[Collab] ICE state with', conn.peer, ':', st);
                         if (st === 'failed' || st === 'closed') {
                             handlePeerDisconnect();
                         } else if (st === 'disconnected') {
@@ -4995,6 +4996,19 @@
                 });
             };
 
+            const PEER_OPTIONS = {
+                debug: 1,
+                config: {
+                    iceCandidatePoolSize: 10,
+                    iceServers: [
+                        { urls: 'stun:stun.l.google.com:19302' },
+                        { urls: 'stun:stun1.l.google.com:19302' },
+                        { urls: 'stun:stun2.l.google.com:19302' },
+                        { urls: 'stun:stun.cloudflare.com:3478' }
+                    ]
+                }
+            };
+
             const hostPeerId = 'fnaflore-room-' + cleanRoom;
 
             const startAsGuest = () => {
@@ -5007,13 +5021,26 @@
                 renderAll();
                 updateSidebar();
                 initYdoc();
-                peer = new Peer();
+                peer = new Peer(PEER_OPTIONS);
+                let connectTimer = null;
                 peer.on('open', () => {
-                    setCollabStatus('online');
+                    console.info('[Collab] Guest peer open, connecting to', hostPeerId);
                     const conn = peer.connect(hostPeerId);
                     setupDataConn(conn);
+                    connectTimer = setTimeout(() => {
+                        if (peer && !isConnReady(conn)) {
+                            console.warn('[Collab] Guest connection timed out to', hostPeerId);
+                            disconnectRoom();
+                            fetchPublicBoards();
+                            showAlert('Could not connect to the host (timed out or host went offline).');
+                        }
+                    }, 10000);
+                    conn.on('open', () => { if (connectTimer) { clearTimeout(connectTimer); connectTimer = null; } });
+                    conn.on('close', () => { if (connectTimer) { clearTimeout(connectTimer); connectTimer = null; } });
+                    conn.on('error', () => { if (connectTimer) { clearTimeout(connectTimer); connectTimer = null; } });
                 });
                 peer.on('error', (err) => {
+                    if (connectTimer) { clearTimeout(connectTimer); connectTimer = null; }
                     console.warn('PeerJS guest error:', err);
                     if (err && (err.type === 'peer-unavailable' || err.type === 'network' || err.type === 'server-error')) {
                         disconnectRoom();
@@ -5031,7 +5058,7 @@
             isHost = true;
             window.collabIsGuest = false;
             hasInitialSync = false;
-            peer = new Peer(hostPeerId);
+            peer = new Peer(hostPeerId, PEER_OPTIONS);
             peer.on('open', () => {
                 initYdoc();
                 hasInitialSync = true;
@@ -5043,6 +5070,12 @@
             });
             peer.on('connection', (conn) => {
                 setupDataConn(conn);
+            });
+            peer.on('disconnected', () => {
+                if (peer && !peer.destroyed) {
+                    console.info('[Collab] Host signaling disconnected, reconnecting...');
+                    try { peer.reconnect(); } catch (e) {}
+                }
             });
             peer.on('error', (err) => {
                 if (err && err.type === 'unavailable-id') {
