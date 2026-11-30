@@ -4174,46 +4174,55 @@
             if (rawAuth) fbAuthCache = JSON.parse(rawAuth);
         } catch (e) {}
 
+        let fbAuthInFlight = null;
         async function ensureFirebaseAuth(forceRefresh = false) {
             const now = Date.now();
             if (!forceRefresh && fbAuthCache && fbAuthCache.idToken && fbAuthCache.uid && fbAuthCache.expiresAt && now < fbAuthCache.expiresAt - 60000) {
                 return fbAuthCache;
             }
-            if (!forceRefresh && fbAuthCache && fbAuthCache.refreshToken) {
+            if (fbAuthInFlight) return fbAuthInFlight;
+            fbAuthInFlight = (async () => {
                 try {
-                    const res = await fetch(`https://securetoken.googleapis.com/v1/token?key=${FIREBASE_API_KEY}`, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                        body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(fbAuthCache.refreshToken)}`
-                    });
-                    if (res.ok) {
-                        const data = await res.json();
-                        fbAuthCache = {
-                            idToken: data.id_token,
-                            refreshToken: data.refresh_token,
-                            uid: data.user_id,
-                            expiresAt: now + (parseInt(data.expires_in, 10) || 3600) * 1000
-                        };
-                        try { localStorage.setItem(FB_AUTH_KEY, JSON.stringify(fbAuthCache)); } catch (e) {}
-                        return fbAuthCache;
+                    if (fbAuthCache && fbAuthCache.refreshToken) {
+                        try {
+                            const res = await fetch(`https://securetoken.googleapis.com/v1/token?key=${FIREBASE_API_KEY}`, {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                                body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(fbAuthCache.refreshToken)}`
+                            });
+                            if (res.ok) {
+                                const data = await res.json();
+                                fbAuthCache = {
+                                    idToken: data.id_token,
+                                    refreshToken: data.refresh_token,
+                                    uid: data.user_id,
+                                    expiresAt: Date.now() + (parseInt(data.expires_in, 10) || 3600) * 1000
+                                };
+                                try { localStorage.setItem(FB_AUTH_KEY, JSON.stringify(fbAuthCache)); } catch (e) {}
+                                return fbAuthCache;
+                            }
+                        } catch (e) {}
                     }
-                } catch (e) {}
-            }
-            const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${FIREBASE_API_KEY}`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ returnSecureToken: true })
-            });
-            if (!res.ok) throw new Error(`Auth HTTP ${res.status}`);
-            const data = await res.json();
-            fbAuthCache = {
-                idToken: data.idToken,
-                refreshToken: data.refreshToken,
-                uid: data.localId,
-                expiresAt: now + (parseInt(data.expiresIn, 10) || 3600) * 1000
-            };
-            try { localStorage.setItem(FB_AUTH_KEY, JSON.stringify(fbAuthCache)); } catch (e) {}
-            return fbAuthCache;
+                    const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${FIREBASE_API_KEY}`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ returnSecureToken: true })
+                    });
+                    if (!res.ok) throw new Error(`Auth HTTP ${res.status}`);
+                    const data = await res.json();
+                    fbAuthCache = {
+                        idToken: data.idToken,
+                        refreshToken: data.refreshToken,
+                        uid: data.localId,
+                        expiresAt: Date.now() + (parseInt(data.expiresIn, 10) || 3600) * 1000
+                    };
+                    try { localStorage.setItem(FB_AUTH_KEY, JSON.stringify(fbAuthCache)); } catch (e) {}
+                    return fbAuthCache;
+                } finally {
+                    fbAuthInFlight = null;
+                }
+            })();
+            return fbAuthInFlight;
         }
 
         // --- Supabase Storage (Images & Audio, zero Base64) ---
@@ -4227,57 +4236,66 @@
             if (rawSb) sbAuthCache = JSON.parse(rawSb);
         } catch (e) {}
 
+        let sbAuthInFlight = null;
         async function ensureSupabaseAuth(forceRefresh = false) {
             const now = Date.now();
             if (!forceRefresh && sbAuthCache && sbAuthCache.accessToken && sbAuthCache.uid && sbAuthCache.expiresAt && now < sbAuthCache.expiresAt - 60000) {
                 return sbAuthCache;
             }
-            if (!forceRefresh && sbAuthCache && sbAuthCache.refreshToken) {
+            if (sbAuthInFlight) return sbAuthInFlight;
+            sbAuthInFlight = (async () => {
                 try {
-                    const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
+                    if (sbAuthCache && sbAuthCache.refreshToken) {
+                        try {
+                            const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY },
+                                body: JSON.stringify({ refresh_token: sbAuthCache.refreshToken })
+                            });
+                            if (res.ok) {
+                                const data = await res.json();
+                                sbAuthCache = {
+                                    accessToken: data.access_token,
+                                    refreshToken: data.refresh_token,
+                                    uid: data.user && data.user.id,
+                                    expiresAt: Date.now() + (parseInt(data.expires_in, 10) || 3600) * 1000
+                                };
+                                try { localStorage.setItem(SB_AUTH_KEY, JSON.stringify(sbAuthCache)); } catch (e) {}
+                                if (sbAuthCache.uid) return sbAuthCache;
+                            }
+                        } catch (e) {}
+                    }
+                    const res = await fetch(`${SUPABASE_URL}/auth/v1/signup`, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY },
-                        body: JSON.stringify({ refresh_token: sbAuthCache.refreshToken })
+                        body: JSON.stringify({})
                     });
-                    if (res.ok) {
-                        const data = await res.json();
-                        sbAuthCache = {
-                            accessToken: data.access_token,
-                            refreshToken: data.refresh_token,
-                            uid: data.user && data.user.id,
-                            expiresAt: now + (parseInt(data.expires_in, 10) || 3600) * 1000
-                        };
-                        try { localStorage.setItem(SB_AUTH_KEY, JSON.stringify(sbAuthCache)); } catch (e) {}
-                        if (sbAuthCache.uid) return sbAuthCache;
+                    if (!res.ok) {
+                        let errMsg = `Supabase Auth HTTP ${res.status}`;
+                        try {
+                            const errBody = await res.json();
+                            if (errBody && errBody.error_code === 'anonymous_provider_disabled') {
+                                errMsg = 'Supabase Anonymous Sign-Ins are disabled. Enable "Allow anonymous sign-ins" in Supabase Dashboard -> Authentication -> Sign In / Providers (or Settings).';
+                            } else if (errBody && errBody.msg) {
+                                errMsg = `Supabase Auth HTTP ${res.status}: ${errBody.msg}`;
+                            }
+                        } catch (e) {}
+                        throw new Error(errMsg);
                     }
-                } catch (e) {}
-            }
-            const res = await fetch(`${SUPABASE_URL}/auth/v1/signup`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY },
-                body: JSON.stringify({})
-            });
-            if (!res.ok) {
-                let errMsg = `Supabase Auth HTTP ${res.status}`;
-                try {
-                    const errBody = await res.json();
-                    if (errBody && errBody.error_code === 'anonymous_provider_disabled') {
-                        errMsg = 'Supabase Anonymous Sign-Ins are disabled. Enable "Allow anonymous sign-ins" in Supabase Dashboard -> Authentication -> Sign In / Providers (or Settings).';
-                    } else if (errBody && errBody.msg) {
-                        errMsg = `Supabase Auth HTTP ${res.status}: ${errBody.msg}`;
-                    }
-                } catch (e) {}
-                throw new Error(errMsg);
-            }
-            const data = await res.json();
-            sbAuthCache = {
-                accessToken: data.access_token,
-                refreshToken: data.refresh_token,
-                uid: data.user && data.user.id,
-                expiresAt: now + (parseInt(data.expires_in, 10) || 3600) * 1000
-            };
-            try { localStorage.setItem(SB_AUTH_KEY, JSON.stringify(sbAuthCache)); } catch (e) {}
-            return sbAuthCache;
+                    const data = await res.json();
+                    sbAuthCache = {
+                        accessToken: data.access_token,
+                        refreshToken: data.refresh_token,
+                        uid: data.user && data.user.id,
+                        expiresAt: Date.now() + (parseInt(data.expires_in, 10) || 3600) * 1000
+                    };
+                    try { localStorage.setItem(SB_AUTH_KEY, JSON.stringify(sbAuthCache)); } catch (e) {}
+                    return sbAuthCache;
+                } finally {
+                    sbAuthInFlight = null;
+                }
+            })();
+            return sbAuthInFlight;
         }
 
         window.uploadMediaToSupabase = async function(file) {
@@ -4346,6 +4364,7 @@
         let pendingPromotedBoardName = null;
         let activeCollabBoardId = null;
         let pendingPromotedBoardId = null;
+        let cloudOwnershipBlockedBoardId = null;
         const SB_MEDIA_CACHE_KEY = 'theory_board_sb_media_cache_v1';
         const cloudMediaUploadCache = new Map(); // hash -> { url, storagePath }
         try {
@@ -4444,6 +4463,12 @@
         async function saveBoardToFirestore(manual = false) {
             if (window.collabIsGuest) return false;
             const boardId = getActiveBoardId();
+            if (cloudOwnershipBlockedBoardId && cloudOwnershipBlockedBoardId === boardId) {
+                if (manual) {
+                    showAlert('Cannot save to Firestore while another host is actively hosting a board with this Board ID.');
+                }
+                return false;
+            }
             const rawSnap = getCurrentBoardPayloadJson();
             if (!manual && lastCloudSavedSnap.get(boardId) === rawSnap) return true;
             if (cloudSaveBtn && manual) cloudSaveBtn.textContent = 'Saving...';
@@ -4652,11 +4677,32 @@
             } catch (e) {}
         }
 
+        async function findActiveHostForBoardIdInRtdb(boardId, myRoomId, myUid) {
+            if (!boardId) return null;
+            try {
+                const res = await fetch(`${FIREBASE_DB_URL}/rooms.json`);
+                if (!res.ok) return null;
+                const data = await res.json();
+                if (!data) return null;
+                const now = Date.now();
+                for (const r of Object.values(data)) {
+                    if (!r || !r.roomId || !r.boardId) continue;
+                    if (r.updatedAt && now - r.updatedAt >= 6 * 60 * 60 * 1000) continue;
+                    if (r.boardId === boardId && r.roomId !== myRoomId && r.ownerUid !== myUid) {
+                        return r;
+                    }
+                }
+            } catch (e) {}
+            return null;
+        }
+
         async function syncHostBoardWithFirestoreOnConnect(isHostPromotion = false) {
             if (!isHost || window.collabIsGuest) return;
             try {
                 let auth = await ensureFirebaseAuth();
                 const boardId = getActiveBoardId();
+                const currentRoomId = (roomInput && roomInput.value ? roomInput.value : '').trim().replace(/[^a-zA-Z0-9_-]/g, '-');
+                cloudOwnershipBlockedBoardId = null;
                 const myDocId = `${auth.uid}_${boardId}`;
                 const doGet = (token) => fetch(`${FIRESTORE_BASE}/boards/${encodeURIComponent(myDocId)}`, {
                     headers: { Authorization: `Bearer ${token}` }
@@ -4679,6 +4725,13 @@
                             activeCollabCloudDocId = existingByBoardId.docId;
                         }
                     } else {
+                        const activeHost = await findActiveHostForBoardIdInRtdb(boardId, currentRoomId, auth.uid);
+                        if (activeHost) {
+                            cloudOwnershipBlockedBoardId = boardId;
+                            activeCollabCloudDocId = null;
+                            showAlert(`Another host (${activeHost.hostName || 'Unknown'} in room "${activeHost.roomId}") is already hosting a board with this Board ID. Firestore ownership was not changed.`);
+                            return;
+                        }
                         await saveBoardToFirestore(false);
                         return;
                     }
@@ -4686,6 +4739,16 @@
                     doc = await res.json();
                 } else {
                     return;
+                }
+
+                if (!isHostPromotion && previousOwnerDocId) {
+                    const activeHost = await findActiveHostForBoardIdInRtdb(boardId, currentRoomId, auth.uid);
+                    if (activeHost) {
+                        cloudOwnershipBlockedBoardId = boardId;
+                        activeCollabCloudDocId = null;
+                        showAlert(`Another host (${activeHost.hostName || 'Unknown'} in room "${activeHost.roomId}") is already hosting a board with this Board ID. Firestore ownership was not transferred.`);
+                        return;
+                    }
                 }
 
                 if (isHostPromotion) {
@@ -4783,6 +4846,7 @@
                 const sendPut = async (token, uid) => {
                     const payload = {
                         roomId,
+                        boardId: getActiveBoardId(),
                         boardName: activeCollabBoardName || getActiveBoardName(),
                         hostName: (nameInput.value || '').trim() || 'Anonymous',
                         hasPassword: !!hostPassword,
@@ -5979,6 +6043,7 @@
                 activeCollabCloudDocId = null;
                 activeCollabBoardName = null;
                 activeCollabBoardId = null;
+                cloudOwnershipBlockedBoardId = null;
             }
             const wasGuest = !isHost && !!peer;
             const wasHost = isHost && !!peer;
