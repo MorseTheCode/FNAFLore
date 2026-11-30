@@ -4128,6 +4128,27 @@
         let lastCursorSent = 0;
         let lastDisconnectedHostRoom = null;
         let lastDisconnectedAt = 0;
+        const LAST_HOST_KEY = 'theory_board_last_host_v1';
+        function markLastHostRoom(roomId) {
+            if (!roomId) return;
+            lastDisconnectedHostRoom = roomId;
+            lastDisconnectedAt = Date.now();
+            try { localStorage.setItem(LAST_HOST_KEY, JSON.stringify({ roomId, at: lastDisconnectedAt })); } catch (e) {}
+        }
+        function clearLastHostRoom() {
+            lastDisconnectedHostRoom = null;
+            lastDisconnectedAt = 0;
+            try { localStorage.removeItem(LAST_HOST_KEY); } catch (e) {}
+        }
+        function wasRecentlyMyHostRoom(roomId) {
+            if (!roomId) return false;
+            if (lastDisconnectedHostRoom === roomId && Date.now() - lastDisconnectedAt < 60000) return true;
+            try {
+                const raw = JSON.parse(localStorage.getItem(LAST_HOST_KEY) || 'null');
+                if (raw && raw.roomId === roomId && Date.now() - (raw.at || 0) < 60000) return true;
+            } catch (e) {}
+            return false;
+        }
 
         const FIREBASE_DB_URL = 'https://fnaf-theory-board-default-rtdb.firebaseio.com';
         const FIREBASE_API_KEY = 'AIzaSyA_KWwBVjHiicBiDV7hdTL9g_p2GNxKTcI';
@@ -5594,7 +5615,7 @@
             conn.on('error', handlePeerDisconnect);
         }
 
-        function connectRoom(roomId, asGuestOnly = false, preserveLocalView = false, hostOnly = false) {
+        function connectRoom(roomId, asGuestOnly = false, preserveLocalView = false, hostOnly = false, retryCount = 0) {
             disconnectRoom(preserveLocalView);
             const cleanRoom = (roomId || '').trim().replace(/[^a-zA-Z0-9_-]/g, '-');
             if (!cleanRoom) {
@@ -5711,6 +5732,7 @@
             peer = new Peer(hostPeerId, PEER_OPTIONS);
             peer.on('open', () => {
                 window.collabIsConnected = true;
+                markLastHostRoom(cleanRoom);
                 initYdoc();
                 hasInitialSync = true;
                 // Seed Yjs with current local board so joining guests receive it immediately
@@ -5734,11 +5756,19 @@
                     try { peer.destroy(); } catch (e) {}
                     peer = null;
                     window.collabIsConnected = false;
-                    if (hostOnly || (lastDisconnectedHostRoom === cleanRoom && Date.now() - lastDisconnectedAt < 60000)) {
-                        lastDisconnectedHostRoom = null;
+                    const ownRecent = wasRecentlyMyHostRoom(cleanRoom);
+                    if ((hostOnly || ownRecent) && retryCount < 5) {
+                        setCollabStatus('connecting');
+                        setTimeout(() => {
+                            if (!peer) connectRoom(cleanRoom, false, preserveLocalView, true, retryCount + 1);
+                        }, 1500);
+                        return;
+                    }
+                    if (hostOnly || ownRecent) {
+                        clearLastHostRoom();
                         const freshRoom = 'fnaf-' + Math.random().toString(36).slice(2, 7);
                         roomInput.value = freshRoom;
-                        connectRoom(freshRoom, false, preserveLocalView, true);
+                        connectRoom(freshRoom, false, preserveLocalView, true, 0);
                         return;
                     }
                     startAsGuest();
@@ -5993,13 +6023,18 @@
         });
 
         const sendByeOnUnload = () => {
-            if (isHost) removePublicRoom(currentPublishedRoomId, true);
+            if (isHost && peer) {
+                const cleanRoom = (roomInput && roomInput.value ? roomInput.value : '').trim().replace(/[^a-zA-Z0-9_-]/g, '-');
+                if (cleanRoom) markLastHostRoom(cleanRoom);
+                removePublicRoom(currentPublishedRoomId, true);
+            }
             if (!peer) return;
             dataConns.forEach((c) => {
                 if (isConnReady(c)) {
                     try { c.send({ type: 'bye', id: peer.id }); } catch (e) {}
                 }
             });
+            try { peer.disconnect(); } catch (e) {}
             try { peer.destroy(); } catch (e) {}
         };
         window.addEventListener('pagehide', sendByeOnUnload);
@@ -6032,7 +6067,8 @@
         window.addEventListener('load', () => {
             fetchPublicBoards();
             if (urlRoom) {
-                setTimeout(() => connectRoom(urlRoom), 100);
+                const shouldRehost = wasRecentlyMyHostRoom(urlRoom);
+                setTimeout(() => connectRoom(urlRoom, false, false, shouldRehost), 100);
             }
         });
     </script>
