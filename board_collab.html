@@ -4829,17 +4829,10 @@
             try {
                 let auth = await ensureFirebaseAuth();
                 const myDocId = `${auth.uid}_${boardId}`;
-                const doGet = (token) => fetch(`${FIRESTORE_BASE}/boards/${encodeURIComponent(myDocId)}`, {
-                    headers: { Authorization: `Bearer ${token}` }
-                });
-                let res = await doGet(auth.idToken);
-                if (res.status === 401) {
-                    auth = await ensureFirebaseAuth(true);
-                    res = await doGet(auth.idToken);
-                }
-                if (res.ok) return true;
                 const found = await findFirestoreBoardByBoardId(boardId, auth);
-                return !!(found && found.doc);
+                if (!found || !found.doc) return false;
+                const docOwner = found.doc.fields && found.doc.fields.ownerUid && found.doc.fields.ownerUid.stringValue;
+                return docOwner ? (docOwner !== auth.uid) : (found.docId !== myDocId);
             } catch (e) {
                 return false;
             }
