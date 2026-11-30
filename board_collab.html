@@ -4178,7 +4178,18 @@
                 headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY },
                 body: JSON.stringify({})
             });
-            if (!res.ok) throw new Error(`Supabase Auth HTTP ${res.status}`);
+            if (!res.ok) {
+                let errMsg = `Supabase Auth HTTP ${res.status}`;
+                try {
+                    const errBody = await res.json();
+                    if (errBody && errBody.error_code === 'anonymous_provider_disabled') {
+                        errMsg = 'Supabase Anonymous Sign-Ins are disabled. Enable "Allow anonymous sign-ins" in Supabase Dashboard -> Authentication -> Sign In / Providers (or Settings).';
+                    } else if (errBody && errBody.msg) {
+                        errMsg = `Supabase Auth HTTP ${res.status}: ${errBody.msg}`;
+                    }
+                } catch (e) {}
+                throw new Error(errMsg);
+            }
             const data = await res.json();
             sbAuthCache = {
                 accessToken: data.access_token,
@@ -4247,7 +4258,7 @@
         };
 
         // --- Cloud Firestore Board Save (Host / Local Owner only, 1-min dirty auto-save + manual Save) ---
-        const FIRESTORE_BASE = 'https://firestore.googleapis.com/v1/projects/fnaf-theory-board/databases/(default)/documents';
+        const FIRESTORE_BASE = 'https://firestore.googleapis.com/v1/projects/fnaf-theory-board/databases/fnaf-theory-board/documents';
         const cloudSaveBtn = document.getElementById('btn-cloud-save');
         const lastCloudSavedSnap = new Map(); // boardId -> snap string
         const cloudMediaUploadCache = new Map(); // dataUrl -> { url, storagePath }
