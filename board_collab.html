@@ -771,7 +771,9 @@
             renderBoardSelector();
             resetView();
             if (window.collabSyncLocalToYjs) window.collabSyncLocalToYjs();
+            if (window.collabRefreshPublicRoom) window.collabRefreshPublicRoom();
             if (window.collabClearUndoHistory) window.collabClearUndoHistory();
+            if (window.collabOnBoardChanged) window.collabOnBoardChanged();
         }
 
         function createNewBoard() {
@@ -812,6 +814,7 @@
             saveBoardsMeta(meta);
             renderBoardSelector();
             if (window.collabSyncLocalToYjs) window.collabSyncLocalToYjs();
+            if (window.collabRefreshPublicRoom) window.collabRefreshPublicRoom();
         }
 
         function deleteCurrentBoard() {
@@ -1221,6 +1224,7 @@
                 updateSidebar();
                 updateUndoRedoButtons();
                 if (window.collabSyncLocalToYjs) window.collabSyncLocalToYjs();
+            if (window.collabRefreshPublicRoom) window.collabRefreshPublicRoom();
             } finally {
                 isRestoringHistory = false;
             }
@@ -1255,6 +1259,7 @@
                     idbSetBoard(key, snap).catch(() => {});
                 }
                 if (window.collabSyncLocalToYjs) window.collabSyncLocalToYjs();
+            if (window.collabRefreshPublicRoom) window.collabRefreshPublicRoom();
             }, 40);
         }
 
@@ -1283,6 +1288,7 @@
                 });
             }
             if (window.collabSyncLocalToYjs) window.collabSyncLocalToYjs();
+            if (window.collabRefreshPublicRoom) window.collabRefreshPublicRoom();
         }
 
         function loadState() {
@@ -1340,6 +1346,7 @@
                     historyIndex = 0;
                     updateUndoRedoButtons();
                     if (window.collabSyncLocalToYjs) window.collabSyncLocalToYjs();
+            if (window.collabRefreshPublicRoom) window.collabRefreshPublicRoom();
                 } catch (e) {}
             });
         }
@@ -4065,7 +4072,43 @@
 
         const urlParams = new URLSearchParams(window.location.search);
         const urlRoom = urlParams.get('room');
-        roomInput.value = urlRoom || ('fnaf-' + Math.random().toString(36).slice(2, 7));
+        const ROOM_PREFS_KEY = 'theory_board_room_prefs_v1';
+        function getRoomPrefsMap() {
+            try { return JSON.parse(localStorage.getItem(ROOM_PREFS_KEY) || '{}') || {}; } catch (e) { return {}; }
+        }
+        function saveRoomPrefForActiveBoard() {
+            if (window.collabIsGuest) return;
+            const meta = getBoardsMeta();
+            const boardId = meta.activeId || 'default';
+            const prefs = getRoomPrefsMap();
+            const pc = document.getElementById('collab-public-check');
+            prefs[boardId] = {
+                roomId: (roomInput.value || '').trim() || ('fnaf-' + Math.random().toString(36).slice(2, 7)),
+                isPublic: !!(pc && pc.checked)
+            };
+            try { localStorage.setItem(ROOM_PREFS_KEY, JSON.stringify(prefs)); } catch (e) {}
+        }
+        function loadRoomPrefForActiveBoard(forceApplyRoom = true) {
+            const meta = getBoardsMeta();
+            const boardId = meta.activeId || 'default';
+            const prefs = getRoomPrefsMap();
+            let entry = prefs[boardId];
+            if (!entry || !entry.roomId) {
+                entry = { roomId: 'fnaf-' + Math.random().toString(36).slice(2, 7), isPublic: false };
+                prefs[boardId] = entry;
+                try { localStorage.setItem(ROOM_PREFS_KEY, JSON.stringify(prefs)); } catch (e) {}
+            }
+            if (forceApplyRoom && !urlRoom) {
+                roomInput.value = entry.roomId;
+            }
+            const pc = document.getElementById('collab-public-check');
+            if (pc && !urlRoom) pc.checked = !!entry.isPublic;
+        }
+        loadRoomPrefForActiveBoard(true);
+        if (urlRoom) roomInput.value = urlRoom;
+        roomInput.addEventListener('input', () => {
+            if (!urlRoom) saveRoomPrefForActiveBoard();
+        });
 
         let ydoc = null;
         let peer = null;
@@ -4261,7 +4304,40 @@
         const FIRESTORE_BASE = 'https://firestore.googleapis.com/v1/projects/fnaf-theory-board/databases/fnaf-theory-board/documents';
         const cloudSaveBtn = document.getElementById('btn-cloud-save');
         const lastCloudSavedSnap = new Map(); // boardId -> snap string
-        const cloudMediaUploadCache = new Map(); // dataUrl -> { url, storagePath }
+        const SB_MEDIA_CACHE_KEY = 'theory_board_sb_media_cache_v1';
+        const cloudMediaUploadCache = new Map(); // hash -> { url, storagePath }
+        try {
+            const rawMediaCache = JSON.parse(localStorage.getItem(SB_MEDIA_CACHE_KEY) || '{}');
+            if (rawMediaCache && typeof rawMediaCache === 'object') {
+                Object.entries(rawMediaCache).forEach(([k, v]) => {
+                    if (v && v.url) cloudMediaUploadCache.set(k, v);
+                });
+            }
+        } catch (e) {}
+
+        function hashDataUrl(str) {
+            let h1 = 0x811c9dc5;
+            let h2 = 0x811c9dc5;
+            for (let i = 0; i < str.length; i++) {
+                const c = str.charCodeAt(i);
+                h1 ^= c;
+                h1 = Math.imul(h1, 0x01000193);
+                if ((i & 7) === 0) {
+                    h2 ^= c;
+                    h2 = Math.imul(h2, 0x01000193);
+                }
+            }
+            return `${str.length}_${(h1 >>> 0).toString(36)}_${(h2 >>> 0).toString(36)}`;
+        }
+
+        function persistCloudMediaCache() {
+            try {
+                const obj = {};
+                const entries = Array.from(cloudMediaUploadCache.entries()).slice(-200);
+                entries.forEach(([k, v]) => { obj[k] = v; });
+                localStorage.setItem(SB_MEDIA_CACHE_KEY, JSON.stringify(obj));
+            } catch (e) {}
+        }
 
         function dataUrlToBlob(dataUrl) {
             const parts = dataUrl.split(',');
@@ -4289,14 +4365,16 @@
             if (window.uploadMediaToSupabase) {
                 for (const it of itemsCopy) {
                     if (it && (it.type === 'image' || it.type === 'audio') && typeof it.url === 'string' && /^data:(image|audio)\//i.test(it.url)) {
-                        let uploaded = cloudMediaUploadCache.get(it.url);
+                        const cacheKey = hashDataUrl(it.url);
+                        let uploaded = cloudMediaUploadCache.get(cacheKey);
                         if (!uploaded) {
                             const blob = dataUrlToBlob(it.url);
                             const ext = (blob.type.split('/')[1] || 'bin').replace(/[^a-zA-Z0-9]/g, '');
                             const file = new File([blob], `media_${Date.now()}.${ext}`, { type: blob.type });
                             uploaded = await window.uploadMediaToSupabase(file);
                             if (uploaded && uploaded.url) {
-                                cloudMediaUploadCache.set(it.url, uploaded);
+                                cloudMediaUploadCache.set(cacheKey, uploaded);
+                                persistCloudMediaCache();
                             }
                         }
                         if (uploaded && uploaded.url) {
@@ -4463,13 +4541,18 @@
         async function syncHostBoardWithFirestoreOnConnect() {
             if (!isHost || window.collabIsGuest) return;
             try {
-                const auth = await ensureFirebaseAuth();
+                let auth = await ensureFirebaseAuth();
                 const meta = getBoardsMeta();
                 const boardId = meta.activeId || 'default';
                 const docId = `${auth.uid}_${boardId}`;
-                const res = await fetch(`${FIRESTORE_BASE}/boards/${encodeURIComponent(docId)}`, {
-                    headers: { Authorization: `Bearer ${auth.idToken}` }
+                const doGet = (token) => fetch(`${FIRESTORE_BASE}/boards/${encodeURIComponent(docId)}`, {
+                    headers: { Authorization: `Bearer ${token}` }
                 });
+                let res = await doGet(auth.idToken);
+                if (res.status === 401) {
+                    auth = await ensureFirebaseAuth(true);
+                    res = await doGet(auth.idToken);
+                }
                 const localSnap = getCurrentBoardPayloadJson();
                 if (res.status === 404) {
                     await saveBoardToFirestore(false);
@@ -4478,15 +4561,34 @@
                 if (!res.ok) return;
                 const doc = await res.json();
                 const remoteSnap = doc && doc.fields && doc.fields.payload && doc.fields.payload.stringValue;
-                if (remoteSnap && remoteSnap !== localSnap) {
+                if (!remoteSnap) return;
+                // Check if local Base64 board matches remoteSnap when mapped through cached Supabase URLs
+                let equivalentCloudSnap = localSnap;
+                try {
+                    const parsedLocal = JSON.parse(localSnap);
+                    if (Array.isArray(parsedLocal.items)) {
+                        parsedLocal.items.forEach(it => {
+                            if (it && (it.type === 'image' || it.type === 'audio') && typeof it.url === 'string' && /^data:(image|audio)\//i.test(it.url)) {
+                                const cached = cloudMediaUploadCache.get(hashDataUrl(it.url));
+                                if (cached && cached.url) {
+                                    it.url = cached.url;
+                                    it.storagePath = cached.storagePath;
+                                }
+                            }
+                        });
+                        equivalentCloudSnap = JSON.stringify(parsedLocal);
+                    }
+                } catch (e) {}
+                if (remoteSnap !== localSnap && remoteSnap !== equivalentCloudSnap) {
                     // Prioritize remote board silently and show button to open local copy on demand
                     pendingConflictLocalSnap = localSnap;
                     pendingConflictRemoteSnap = remoteSnap;
                     applyCloudOrLocalSnap(remoteSnap, true);
                     lastCloudSavedSnap.set(boardId, remoteSnap);
                     if (viewLocalCopyBtn) viewLocalCopyBtn.classList.remove('hidden');
-                } else if (remoteSnap) {
-                    lastCloudSavedSnap.set(boardId, remoteSnap);
+                } else {
+                    lastCloudSavedSnap.set(boardId, localSnap);
+                    if (viewLocalCopyBtn) viewLocalCopyBtn.classList.add('hidden');
                 }
             } catch (e) {}
         }
@@ -4680,14 +4782,29 @@
                 togglePublicPanelBtn.textContent = hidden ? '▸' : '▾';
             });
         }
+        window.collabRefreshPublicRoom = function() {
+            if (isHost && peer && publicCheck && publicCheck.checked) publishPublicRoom();
+        };
+        window.collabOnBoardChanged = function() {
+            if (!peer && !window.collabIsGuest) {
+                loadRoomPrefForActiveBoard(true);
+            } else if (isHost && peer && publicCheck && publicCheck.checked) {
+                publishPublicRoom();
+            }
+        };
+
         if (publicCheck) {
             publicCheck.addEventListener('change', () => {
-                if (!peer) return;
+                if (!peer) {
+                    saveRoomPrefForActiveBoard();
+                    return;
+                }
                 if (!isHost) {
                     publicCheck.checked = false;
                     showAlert('Only the host can make a room public.');
                     return;
                 }
+                saveRoomPrefForActiveBoard();
                 if (publicCheck.checked) {
                     publishPublicRoom();
                 } else {
@@ -5744,8 +5861,7 @@
             if (wasGuest && !preserveBoard) {
                 boardData = { items: [], connections: [], drawings: [] };
                 loadState();
-            } else if (wasHost && !preserveBoard && roomInput && /^fnaf-[a-z0-9]+$/i.test(roomInput.value.trim())) {
-                roomInput.value = 'fnaf-' + Math.random().toString(36).slice(2, 7);
+                loadRoomPrefForActiveBoard(true);
             }
         }
 
