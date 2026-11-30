@@ -4085,23 +4085,50 @@
                     showAlert('That public Room ID is currently owned by another host. Try a different Room ID.');
                     return;
                 }
-                if (res.ok) currentPublishedRoomId = roomId;
+                if (res.ok) {
+                    currentPublishedRoomId = roomId;
+                    fetchPublicBoards();
+                }
             } catch (e) {
                 console.warn('[Firebase] Failed to publish room:', e);
             }
         }
 
-        function removePublicRoom(roomId = currentPublishedRoomId, useKeepalive = false) {
-            if (!roomId) return;
-            const target = roomId;
+        async function removePublicRoom(roomId = currentPublishedRoomId, useKeepalive = false) {
+            const target = roomId || (isHost && roomInput ? roomInput.value.trim().replace(/[^a-zA-Z0-9_-]/g, '-') : null);
+            if (!target) return;
             if (currentPublishedRoomId === target) currentPublishedRoomId = null;
-            const token = fbAuthCache && fbAuthCache.idToken ? `?auth=${encodeURIComponent(fbAuthCache.idToken)}` : '';
+
+            if (useKeepalive) {
+                const token = fbAuthCache && fbAuthCache.idToken ? `?auth=${encodeURIComponent(fbAuthCache.idToken)}` : '';
+                try {
+                    fetch(`${FIREBASE_DB_URL}/rooms/${encodeURIComponent(target)}.json${token}`, {
+                        method: 'DELETE',
+                        keepalive: true
+                    }).catch(() => {});
+                } catch (e) {}
+                return;
+            }
+
             try {
-                fetch(`${FIREBASE_DB_URL}/rooms/${encodeURIComponent(target)}.json${token}`, {
-                    method: 'DELETE',
-                    keepalive: !!useKeepalive
-                }).catch(() => {});
-            } catch (e) {}
+                let auth = await ensureFirebaseAuth();
+                let res = await fetch(`${FIREBASE_DB_URL}/rooms/${encodeURIComponent(target)}.json?auth=${encodeURIComponent(auth.idToken)}`, {
+                    method: 'DELETE'
+                });
+                if (res.status === 401) {
+                    auth = await ensureFirebaseAuth(true);
+                    res = await fetch(`${FIREBASE_DB_URL}/rooms/${encodeURIComponent(target)}.json?auth=${encodeURIComponent(auth.idToken)}`, {
+                        method: 'DELETE'
+                    });
+                }
+                if (!res.ok) {
+                    console.warn('[Firebase] Failed to remove room:', res.status);
+                } else {
+                    fetchPublicBoards();
+                }
+            } catch (e) {
+                console.warn('[Firebase] Failed to remove room:', e);
+            }
         }
 
         window.collabOnHostMetaChanged = () => {
@@ -4145,7 +4172,7 @@
                                 openJoinPasswordModal(r.roomId, r.boardName || r.roomId);
                             } else {
                                 pendingJoinPassword = '';
-                                connectRoom(r.roomId);
+                                connectRoom(r.roomId, true);
                             }
                         });
                     }
@@ -4224,7 +4251,7 @@
             const rid = pendingJoinRoomId;
             pendingJoinPassword = joinPwInput.value || '';
             closeJoinPw();
-            connectRoom(rid);
+            connectRoom(rid, true);
         });
         joinPwInput?.addEventListener('keydown', (e) => {
             if (e.key === 'Enter') document.getElementById('btn-submit-join-pw')?.click();
@@ -4918,7 +4945,7 @@
             conn.on('error', handlePeerDisconnect);
         }
 
-        function connectRoom(roomId) {
+        function connectRoom(roomId, asGuestOnly = false) {
             disconnectRoom();
             const cleanRoom = (roomId || '').trim().replace(/[^a-zA-Z0-9_-]/g, '-');
             if (!cleanRoom) {
@@ -4990,10 +5017,16 @@
                     console.warn('PeerJS guest error:', err);
                     if (err && (err.type === 'peer-unavailable' || err.type === 'network' || err.type === 'server-error')) {
                         disconnectRoom();
+                        fetchPublicBoards();
                         showAlert('Could not connect to the host. They may have closed the room or gone offline.');
                     }
                 });
             };
+
+            if (asGuestOnly) {
+                startAsGuest();
+                return;
+            }
 
             isHost = true;
             window.collabIsGuest = false;
@@ -5023,7 +5056,9 @@
 
         function disconnectRoom() {
             const wasGuest = !isHost && !!peer;
-            if (isHost) removePublicRoom();
+            if (isHost && (currentPublishedRoomId || (publicCheck && publicCheck.checked))) {
+                removePublicRoom(currentPublishedRoomId, false);
+            }
             window.collabIsGuest = false;
             dataConns.forEach(c => { try { c.close(); } catch (e) {} });
             dataConns.clear();
