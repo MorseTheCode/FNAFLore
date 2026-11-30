@@ -251,8 +251,8 @@
                 <span id="collab-status" class="text-[10px] mono font-bold px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400 border border-zinc-700">● OFFLINE</span>
                 <input type="text" id="collab-room-input" class="bg-zinc-800 text-cyan-300 text-xs mono rounded px-1.5 py-1 border border-zinc-700 outline-none w-24" placeholder="room-id" title="P2P Room ID">
                 <input type="text" id="collab-name-input" class="bg-zinc-800 text-zinc-200 text-xs mono rounded px-1.5 py-1 border border-zinc-700 outline-none w-20" placeholder="Name" title="Your Display Name">
-                <button id="btn-collab-toggle" class="control-btn !w-auto !h-7 px-2 text-xs mono font-bold text-cyan-400 hover:text-cyan-300" title="Connect / Disconnect (Host transfers to best editor)">Connect</button>
-                <button id="btn-collab-stop-host" class="control-btn !w-auto !h-7 px-2 text-xs mono font-bold text-red-400 hover:text-red-300 hidden" title="Stop Hosting (Disconnects everyone)">Stop Host</button>
+                <button id="btn-collab-toggle" class="control-btn !w-auto !h-7 px-2 text-xs mono font-bold text-cyan-400 hover:text-cyan-300" title="Join Room by ID / Disconnect (Host transfers to best editor)">Connect</button>
+                <button id="btn-collab-stop-host" class="control-btn !w-auto !h-7 px-2 text-xs mono font-bold text-green-400 hover:text-green-300" title="Host Your Board / Stop Hosting for Everyone">Host</button>
                 <button id="btn-collab-copy" class="control-btn !w-auto !h-7 px-2 text-xs mono text-green-400 hover:text-green-300" title="Copy Room Invite Link">Invite</button>
                 <label class="inline-flex items-center gap-1 px-1.5 text-[11px] mono text-zinc-300 cursor-pointer select-none" title="Show this room in Public Boards list (Firebase)">
                     <input type="checkbox" id="collab-public-check" class="accent-green-500 cursor-pointer">
@@ -4217,8 +4217,12 @@
                     showAlert('Only the host can make a room public.');
                     return;
                 }
-                if (publicCheck.checked) publishPublicRoom();
-                else removePublicRoom();
+                if (publicCheck.checked) {
+                    publishPublicRoom();
+                } else {
+                    const cleanRoom = (roomInput && roomInput.value ? roomInput.value : '').trim().replace(/[^a-zA-Z0-9_-]/g, '-');
+                    removePublicRoom(currentPublishedRoomId || cleanRoom, false);
+                }
             });
         }
         if (hostPwBtn && hostPwModal) {
@@ -4266,7 +4270,10 @@
                 statusEl.textContent = '● OFFLINE';
                 statusEl.className = 'text-[10px] mono font-bold px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400 border border-zinc-700';
                 toggleBtn.textContent = 'Connect';
-                if (stopHostBtn) stopHostBtn.classList.add('hidden');
+                if (stopHostBtn) {
+                    stopHostBtn.textContent = 'Host';
+                    stopHostBtn.className = 'control-btn !w-auto !h-7 px-2 text-xs mono font-bold text-green-400 hover:text-green-300';
+                }
                 if (peersBtn) peersBtn.classList.add('hidden');
             } else if (mode === 'connecting') {
                 statusEl.textContent = '● CONNECTING...';
@@ -4282,7 +4289,10 @@
                     ? 'text-[10px] mono font-bold px-1.5 py-0.5 rounded bg-green-900/50 text-green-400 border border-green-700'
                     : 'text-[10px] mono font-bold px-1.5 py-0.5 rounded bg-cyan-950/60 text-cyan-400 border border-cyan-800';
                 toggleBtn.textContent = 'Disconnect';
-                if (stopHostBtn) stopHostBtn.classList.toggle('hidden', !isHost);
+                if (stopHostBtn) {
+                    stopHostBtn.textContent = 'Stop Host';
+                    stopHostBtn.className = 'control-btn !w-auto !h-7 px-2 text-xs mono font-bold text-red-400 hover:text-red-300' + (isHost ? '' : ' hidden');
+                }
                 if (peersBtn) {
                     peersBtn.classList.toggle('hidden', !isHost);
                     peersBtn.textContent = `Peers (${others})`;
@@ -4996,7 +5006,7 @@
             conn.on('error', handlePeerDisconnect);
         }
 
-        function connectRoom(roomId, asGuestOnly = false, preserveLocalView = false) {
+        function connectRoom(roomId, asGuestOnly = false, preserveLocalView = false, hostOnly = false) {
             disconnectRoom(preserveLocalView);
             const cleanRoom = (roomId || '').trim().replace(/[^a-zA-Z0-9_-]/g, '-');
             if (!cleanRoom) {
@@ -5132,11 +5142,11 @@
                 if (err && err.type === 'unavailable-id') {
                     try { peer.destroy(); } catch (e) {}
                     peer = null;
-                    if (lastDisconnectedHostRoom === cleanRoom && Date.now() - lastDisconnectedAt < 60000) {
+                    if (hostOnly || (lastDisconnectedHostRoom === cleanRoom && Date.now() - lastDisconnectedAt < 60000)) {
                         lastDisconnectedHostRoom = null;
                         const freshRoom = 'fnaf-' + Math.random().toString(36).slice(2, 7);
                         roomInput.value = freshRoom;
-                        connectRoom(freshRoom);
+                        connectRoom(freshRoom, false, preserveLocalView, true);
                         return;
                     }
                     startAsGuest();
@@ -5258,6 +5268,8 @@
             if (wasGuest && !preserveBoard) {
                 boardData = { items: [], connections: [], drawings: [] };
                 loadState();
+            } else if (wasHost && !preserveBoard && roomInput && /^fnaf-[a-z0-9]+$/i.test(roomInput.value.trim())) {
+                roomInput.value = 'fnaf-' + Math.random().toString(36).slice(2, 7);
             }
         }
 
@@ -5266,18 +5278,21 @@
                 if (isHost) leaveAndTransferHost();
                 else disconnectRoom();
             } else {
-                connectRoom(roomInput.value);
+                connectRoom(roomInput.value, true);
             }
         });
 
         if (stopHostBtn) {
-            stopHostBtn.addEventListener('click', stopHosting);
+            stopHostBtn.addEventListener('click', () => {
+                if (peer && isHost) stopHosting();
+                else if (!peer) connectRoom(roomInput.value, false, false, true);
+            });
         }
 
         copyBtn.addEventListener('click', () => {
             const cleanRoom = (roomInput.value || '').trim().replace(/[^a-zA-Z0-9_-]/g, '-');
             if (!cleanRoom) return;
-            if (!peer) connectRoom(cleanRoom);
+            if (!peer) connectRoom(cleanRoom, false, false, true);
             const inviteUrl = new URL(window.location.href);
             inviteUrl.searchParams.set('room', cleanRoom);
             navigator.clipboard.writeText(inviteUrl.toString()).then(() => {
