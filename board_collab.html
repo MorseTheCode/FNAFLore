@@ -504,6 +504,23 @@
         </div>
     </div>
 
+    <!-- Import Cloud ID Conflict Modal -->
+    <div id="import-cloud-conflict-modal" style="display: none;" class="fixed inset-0 bg-black/75 z-[10000] flex items-center justify-center backdrop-blur-sm">
+        <div class="bg-zinc-900 border border-zinc-700 rounded-xl w-[460px] max-w-[92vw] flex flex-col shadow-2xl overflow-hidden">
+            <div class="p-4 border-b border-zinc-800 bg-zinc-950/60">
+                <h3 class="text-sm font-bold text-amber-400 mono">BOARD ID EXISTS IN FIRESTORE</h3>
+            </div>
+            <div class="p-4 space-y-4">
+                <p id="import-cloud-conflict-message" class="text-xs text-zinc-300 leading-relaxed">A board with this Board ID already exists in Firestore. Choose how you want to import it:</p>
+                <div class="flex flex-col gap-2">
+                    <button id="btn-import-cloud-remote" class="w-full py-2 px-3 rounded-lg bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-700 text-emerald-300 text-xs mono font-bold transition-colors">Save Remotely (Assign New Board ID)</button>
+                    <button id="btn-import-cloud-local" class="w-full py-2 px-3 rounded-lg bg-amber-950/80 hover:bg-amber-900 border border-amber-700 text-amber-200 text-xs mono font-bold transition-colors">Save Locally Only (Keep Original Board ID)</button>
+                    <button id="btn-import-cloud-cancel" class="w-full py-1.5 px-3 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-300 text-xs mono transition-colors">Cancel</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Cloud Sync Conflict Modal -->
     <div id="cloud-conflict-modal" style="display: none;" class="fixed inset-0 bg-black/75 z-[10000] flex items-center justify-center backdrop-blur-sm">
         <div class="bg-zinc-900 border border-zinc-700 rounded-xl w-[460px] max-w-[92vw] flex flex-col shadow-2xl overflow-hidden">
@@ -741,13 +758,38 @@
             return getBoardStorageKey(getBoardsMeta().activeId);
         }
 
+        function isBoardLocalOnly() {
+            if (boardData && boardData.localOnly) return true;
+            const meta = getBoardsMeta();
+            const curr = meta.boards.find(b => b.id === meta.activeId);
+            return !!(curr && curr.localOnly);
+        }
+
+        function updateCloudSaveButtonState() {
+            const btn = document.getElementById('btn-cloud-save');
+            if (!btn) return;
+            const localOnly = isBoardLocalOnly();
+            if (localOnly) {
+                btn.textContent = 'Save (Local)';
+                btn.title = 'Local-Only Board: Saves locally only (Firestore auto-save disabled)';
+                btn.classList.remove('text-emerald-400', 'hover:text-emerald-300');
+                btn.classList.add('text-amber-400', 'hover:text-amber-300');
+            } else {
+                btn.textContent = 'Save';
+                btn.title = 'Save Board to Cloud (Firestore)';
+                btn.classList.remove('text-amber-400', 'hover:text-amber-300');
+                btn.classList.add('text-emerald-400', 'hover:text-emerald-300');
+            }
+        }
+
         function renderBoardSelector() {
             const meta = getBoardsMeta();
             const sel = document.getElementById('board-selector');
             if (!sel) return;
-            sel.innerHTML = meta.boards.map(b => `<option value="${escapeHtml(b.id)}" ${b.id === meta.activeId ? 'selected' : ''}>${escapeHtml(b.name)}</option>`).join('');
+            sel.innerHTML = meta.boards.map(b => `<option value="${escapeHtml(b.id)}" ${b.id === meta.activeId ? 'selected' : ''}>${escapeHtml(b.name)}${b.localOnly ? ' (Local)' : ''}</option>`).join('');
             const delBtn = document.getElementById('btn-delete-board');
             if (delBtn) delBtn.style.opacity = meta.boards.length > 1 ? '1' : '0.35';
+            updateCloudSaveButtonState();
         }
 
         function switchBoard(boardId) {
@@ -1306,6 +1348,7 @@
                 try {
                     const parsed = JSON.parse(mem.snap);
                     boardData.boardId = parsed.boardId || fallbackBoardId;
+                    boardData.localOnly = !!parsed.localOnly;
                     boardData.items = parsed.items || [];
                     boardData.connections = parsed.connections || [];
                     boardData.drawings = parsed.drawings || [];
@@ -1318,6 +1361,7 @@
                     if (saved) {
                         const parsed = JSON.parse(saved);
                         boardData.boardId = parsed.boardId || fallbackBoardId;
+                        boardData.localOnly = !!parsed.localOnly;
                         boardData.items = parsed.items || [];
                         boardData.connections = parsed.connections || [];
                         boardData.drawings = parsed.drawings || [];
@@ -1327,6 +1371,8 @@
             }
             if (!loadedFromSync) {
                 boardData.boardId = fallbackBoardId;
+                const currMeta = activeMeta.boards.find(b => b.id === fallbackBoardId);
+                boardData.localOnly = !!(currMeta && currMeta.localOnly);
                 boardData.items.push({
                     id: generateId(), type: 'note', x: window.innerWidth/2 - 175, y: window.innerHeight/2 - 100,
                     width: 350, height: 200, zIndex: 10, title: 'Welcome to Theory Board',
@@ -1528,12 +1574,16 @@
             return `${baseName} ${n}`;
         }
 
-        function applyImportedBoardData(parsed, targetBoardId, newBoardName = null) {
+        function applyImportedBoardData(parsed, storageId, newBoardName = null, isLocalOnly = false, explicitBoardId = null) {
             const meta = getBoardsMeta();
+            const targetBoardId = explicitBoardId || storageId;
             if (newBoardName) {
-                meta.boards.push({ id: targetBoardId, name: newBoardName });
+                meta.boards.push({ id: storageId, name: newBoardName, localOnly: !!isLocalOnly });
+            } else {
+                const existingEntry = meta.boards.find(b => b.id === storageId);
+                if (existingEntry) existingEntry.localOnly = !!isLocalOnly;
             }
-            meta.activeId = targetBoardId;
+            meta.activeId = storageId;
             saveBoardsMeta(meta);
 
             historyStack = [];
@@ -1541,6 +1591,7 @@
             clearSelection();
             boardData = {
                 boardId: targetBoardId,
+                localOnly: !!isLocalOnly,
                 items: parsed.items || [],
                 connections: parsed.connections || [],
                 drawings: parsed.drawings || []
@@ -1553,30 +1604,80 @@
         }
 
         let pendingImportData = null;
+        let pendingCloudImportData = null;
         function closeImportConflictModal() {
             pendingImportData = null;
             const modal = document.getElementById('import-conflict-modal');
             if (modal) modal.style.display = 'none';
         }
+        function closeImportCloudConflictModal() {
+            pendingCloudImportData = null;
+            const modal = document.getElementById('import-cloud-conflict-modal');
+            if (modal) modal.style.display = 'none';
+        }
+
+        async function finalizeBoardImport(parsed, preferredBoardId, boardName, isOverwriteExisting = false, existingLocalOnly = false) {
+            if (preferredBoardId && !isOverwriteExisting && navigator.onLine !== false && window.checkBoardIdExistsInFirestore) {
+                try {
+                    const existsInCloud = await window.checkBoardIdExistsInFirestore(preferredBoardId);
+                    if (existsInCloud) {
+                        pendingCloudImportData = { parsed, preferredBoardId, boardName };
+                        const msgEl = document.getElementById('import-cloud-conflict-message');
+                        if (msgEl) {
+                            msgEl.textContent = `A board with ID "${preferredBoardId}" already exists in Firestore. Choose "Save Remotely" to assign a new independent Board ID, or "Save Locally Only" to keep the original Board ID without altering the remote Firestore board.`;
+                        }
+                        const modal = document.getElementById('import-cloud-conflict-modal');
+                        if (modal) modal.style.display = 'flex';
+                        return;
+                    }
+                } catch (e) {}
+            }
+            const finalId = preferredBoardId || ('b_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5));
+            applyImportedBoardData(parsed, finalId, isOverwriteExisting ? null : boardName, isOverwriteExisting ? existingLocalOnly : false, finalId);
+        }
 
         document.getElementById('btn-import-overwrite').addEventListener('click', () => {
             if (!pendingImportData) return;
-            const { parsed, existingId } = pendingImportData;
+            const { parsed, existingId, existingLocalOnly } = pendingImportData;
             closeImportConflictModal();
-            applyImportedBoardData(parsed, existingId, null);
+            finalizeBoardImport(parsed, existingId, null, true, !!existingLocalOnly);
         });
 
         document.getElementById('btn-import-create-new').addEventListener('click', () => {
             if (!pendingImportData) return;
-            const { parsed, altName } = pendingImportData;
-            const newId = 'b_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+            const { parsed, altName, importedBoardId } = pendingImportData;
             closeImportConflictModal();
-            applyImportedBoardData(parsed, newId, altName);
+            finalizeBoardImport(parsed, importedBoardId, altName, false, false);
         });
 
         document.getElementById('btn-import-cancel').addEventListener('click', closeImportConflictModal);
         document.getElementById('import-conflict-modal').addEventListener('click', (e) => {
             if (e.target.id === 'import-conflict-modal') closeImportConflictModal();
+        });
+
+        document.getElementById('btn-import-cloud-remote')?.addEventListener('click', () => {
+            if (!pendingCloudImportData) return;
+            const { parsed, boardName } = pendingCloudImportData;
+            const newId = 'b_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+            closeImportCloudConflictModal();
+            applyImportedBoardData(parsed, newId, boardName, false, newId);
+        });
+
+        document.getElementById('btn-import-cloud-local')?.addEventListener('click', () => {
+            if (!pendingCloudImportData) return;
+            const { parsed, preferredBoardId, boardName } = pendingCloudImportData;
+            const meta = getBoardsMeta();
+            const idUsedLocally = meta.boards.some(b => b.id === preferredBoardId);
+            const storageId = idUsedLocally
+                ? ('b_local_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5))
+                : preferredBoardId;
+            closeImportCloudConflictModal();
+            applyImportedBoardData(parsed, storageId, boardName, true, preferredBoardId);
+        });
+
+        document.getElementById('btn-import-cloud-cancel')?.addEventListener('click', closeImportCloudConflictModal);
+        document.getElementById('import-cloud-conflict-modal')?.addEventListener('click', (e) => {
+            if (e.target.id === 'import-cloud-conflict-modal') closeImportCloudConflictModal();
         });
 
         function importBoard(e) {
@@ -1601,7 +1702,13 @@
 
                     if (existing) {
                         const altName = getNextNumberedBoardName(importedName, meta.boards);
-                        pendingImportData = { parsed, existingId: existing.id, altName };
+                        pendingImportData = {
+                            parsed,
+                            existingId: existing.id,
+                            existingLocalOnly: !!existing.localOnly,
+                            altName,
+                            importedBoardId
+                        };
                         document.getElementById('import-conflict-message').textContent =
                             `A board "${existing.name || importedName}" already exists. Do you want to overwrite it (this replaces its current contents), or create it as a new board named "${altName}"?`;
                         document.getElementById('btn-import-create-new').textContent = `Create as "${altName}"`;
@@ -1609,8 +1716,7 @@
                         return;
                     }
 
-                    const id = importedBoardId || ('b_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5));
-                    applyImportedBoardData(parsed, id, importedName);
+                    finalizeBoardImport(parsed, importedBoardId, importedName, false, false);
                 } catch (err) { showAlert("Invalid board file"); }
             };
             reader.readAsText(file); e.target.value = '';
@@ -4462,6 +4568,14 @@
 
         async function saveBoardToFirestore(manual = false) {
             if (window.collabIsGuest) return false;
+            if (isBoardLocalOnly()) {
+                saveState();
+                if (manual && cloudSaveBtn) {
+                    cloudSaveBtn.textContent = 'Saved Local!';
+                    setTimeout(() => { updateCloudSaveButtonState(); }, 1500);
+                }
+                return true;
+            }
             const boardId = getActiveBoardId();
             if (cloudOwnershipBlockedBoardId && cloudOwnershipBlockedBoardId === boardId) {
                 if (manual) {
@@ -4507,7 +4621,7 @@
                 lastCloudSavedSnap.set(boardId, rawSnap);
                 if (cloudSaveBtn && manual) {
                     cloudSaveBtn.textContent = 'Saved!';
-                    setTimeout(() => { cloudSaveBtn.textContent = 'Save'; }, 1500);
+                    setTimeout(() => { updateCloudSaveButtonState(); }, 1500);
                 }
                 return true;
             } catch (e) {
@@ -4696,8 +4810,29 @@
             return null;
         }
 
+        window.checkBoardIdExistsInFirestore = async function(boardId) {
+            if (!boardId) return false;
+            try {
+                let auth = await ensureFirebaseAuth();
+                const myDocId = `${auth.uid}_${boardId}`;
+                const doGet = (token) => fetch(`${FIRESTORE_BASE}/boards/${encodeURIComponent(myDocId)}`, {
+                    headers: { Authorization: `Bearer ${token}` }
+                });
+                let res = await doGet(auth.idToken);
+                if (res.status === 401) {
+                    auth = await ensureFirebaseAuth(true);
+                    res = await doGet(auth.idToken);
+                }
+                if (res.ok) return true;
+                const found = await findFirestoreBoardByBoardId(boardId, auth);
+                return !!(found && found.doc);
+            } catch (e) {
+                return false;
+            }
+        };
+
         async function syncHostBoardWithFirestoreOnConnect(isHostPromotion = false) {
-            if (!isHost || window.collabIsGuest) return;
+            if (!isHost || window.collabIsGuest || isBoardLocalOnly()) return;
             try {
                 let auth = await ensureFirebaseAuth();
                 const boardId = getActiveBoardId();
@@ -6005,7 +6140,9 @@
             const nextRoomId = 'fnaf-' + Math.random().toString(36).slice(2, 7);
             const wasPublic = !!(publicCheck && publicCheck.checked);
             const activeBoardId = getActiveBoardId();
-            const cloudDocId = activeCollabCloudDocId || (fbAuthCache && fbAuthCache.uid ? `${fbAuthCache.uid}_${activeBoardId}` : null);
+            const cloudDocId = isBoardLocalOnly()
+                ? null
+                : (activeCollabCloudDocId || (fbAuthCache && fbAuthCache.uid ? `${fbAuthCache.uid}_${activeBoardId}` : null));
             const boardName = activeCollabBoardName || getActiveBoardName();
             const oldPublishedRoom = currentPublishedRoomId || (wasPublic && roomInput ? roomInput.value.trim().replace(/[^a-zA-Z0-9_-]/g, '-') : null);
             const bestConn = dataConns.get(bestPid);
