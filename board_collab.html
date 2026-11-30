@@ -4738,10 +4738,24 @@
                 structuredQuery: {
                     from: [{ collectionId: 'boards' }],
                     where: {
-                        fieldFilter: {
-                            field: { fieldPath: 'boardId' },
-                            op: 'EQUAL',
-                            value: { stringValue: boardId }
+                        compositeFilter: {
+                            op: 'AND',
+                            filters: [
+                                {
+                                    fieldFilter: {
+                                        field: { fieldPath: 'boardId' },
+                                        op: 'EQUAL',
+                                        value: { stringValue: boardId }
+                                    }
+                                },
+                                {
+                                    fieldFilter: {
+                                        field: { fieldPath: 'sharedEdit' },
+                                        op: 'EQUAL',
+                                        value: { booleanValue: true }
+                                    }
+                                }
+                            ]
                         }
                     },
                     limit: 1
