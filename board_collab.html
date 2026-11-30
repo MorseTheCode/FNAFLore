@@ -5036,18 +5036,29 @@
                 initYdoc();
                 peer = new Peer(PEER_OPTIONS);
                 let connectTimer = null;
+                let peerOpened = false;
+                let lastIceState = 'new';
                 peer.on('open', () => {
+                    peerOpened = true;
                     console.info('[Collab] Guest peer open, connecting to', hostPeerId);
                     const conn = peer.connect(hostPeerId);
                     setupDataConn(conn);
+                    if (conn.peerConnection) {
+                        conn.peerConnection.addEventListener('iceconnectionstatechange', () => {
+                            lastIceState = conn.peerConnection.iceConnectionState;
+                        });
+                    }
                     connectTimer = setTimeout(() => {
                         if (peer && !isConnReady(conn)) {
-                            console.warn('[Collab] Guest connection timed out to', hostPeerId);
+                            console.warn('[Collab] Guest connection timed out to', hostPeerId, 'ICE:', lastIceState);
                             disconnectRoom();
                             fetchPublicBoards();
-                            showAlert('Could not connect to the host (timed out or host went offline).');
+                            const hint = (lastIceState === 'checking' || lastIceState === 'new')
+                                ? ' (WebRTC ICE blocked by NAT/firewall — a TURN server may be needed for cross-network connections.)'
+                                : '';
+                            showAlert('Could not connect to the host (timed out or host went offline).' + hint);
                         }
-                    }, 10000);
+                    }, 15000);
                     conn.on('open', () => { if (connectTimer) { clearTimeout(connectTimer); connectTimer = null; } });
                     conn.on('close', () => { if (connectTimer) { clearTimeout(connectTimer); connectTimer = null; } });
                     conn.on('error', () => { if (connectTimer) { clearTimeout(connectTimer); connectTimer = null; } });
@@ -5094,11 +5105,11 @@
                 if (err && err.type === 'unavailable-id') {
                     try { peer.destroy(); } catch (e) {}
                     peer = null;
-                    if (lastDisconnectedHostRoom === cleanRoom && Date.now() - lastDisconnectedAt < 15000) {
+                    if (lastDisconnectedHostRoom === cleanRoom && Date.now() - lastDisconnectedAt < 60000) {
                         lastDisconnectedHostRoom = null;
-                        setTimeout(() => {
-                            if (!peer) connectRoom(cleanRoom);
-                        }, 1200);
+                        const freshRoom = 'fnaf-' + Math.random().toString(36).slice(2, 7);
+                        roomInput.value = freshRoom;
+                        connectRoom(freshRoom);
                         return;
                     }
                     startAsGuest();
