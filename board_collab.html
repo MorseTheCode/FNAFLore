@@ -234,7 +234,7 @@
             </a>
             <h1 class="text-base font-bold mono text-green-400 tracking-wider filter drop-shadow-md" style="pointer-events: none;">THEORY_BOARD_OS <span class="text-[10px] text-cyan-400 border border-cyan-800 bg-cyan-950/60 px-1.5 py-0.5 rounded align-middle">P2P</span></h1>
         </div>
-        <div class="flex flex-wrap items-center gap-1.5">
+        <div class="flex flex-wrap items-center gap-1.5 mt-7">
             <div class="inline-flex items-center gap-1 bg-zinc-900/90 border border-zinc-700/80 rounded-lg px-2 py-1 backdrop-blur-md shadow-lg" style="pointer-events: auto;">
                 <select id="board-selector" class="bg-zinc-800 text-green-400 text-xs mono font-bold rounded px-2 py-1 border border-zinc-700 outline-none max-w-[140px] cursor-pointer" title="Switch Board"></select>
                 <button id="btn-new-board" class="control-btn !w-7 !h-7 text-green-400 hover:text-green-300" title="New Board">
@@ -246,6 +246,8 @@
                 <button id="btn-delete-board" class="control-btn !w-7 !h-7 text-red-400 hover:text-red-300" title="Delete Current Board">
                     <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path></svg>
                 </button>
+                <button id="btn-cloud-save" class="control-btn !w-auto !h-7 px-2 text-[11px] mono font-bold text-emerald-400 hover:text-emerald-300" title="Save Board to Cloud (Firestore)">Save</button>
+                <button id="btn-view-local-copy" class="control-btn !w-auto !h-7 px-2 text-[11px] mono font-bold text-cyan-400 hover:text-cyan-300 hidden" title="A different local version exists — click to view or overwrite remote">Local Copy</button>
             </div>
             <div class="inline-flex items-center gap-1 bg-zinc-900/90 border border-zinc-700/80 rounded-lg px-2 py-1 backdrop-blur-md shadow-lg" style="pointer-events: auto;">
                 <span id="collab-status" class="text-[10px] mono font-bold px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400 border border-zinc-700">● OFFLINE</span>
@@ -499,6 +501,33 @@
                     <button id="btn-import-cancel" class="w-full py-1.5 px-3 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-300 text-xs mono transition-colors">Cancel</button>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <!-- Cloud Sync Conflict Modal -->
+    <div id="cloud-conflict-modal" style="display: none;" class="fixed inset-0 bg-black/75 z-[10000] flex items-center justify-center backdrop-blur-sm">
+        <div class="bg-zinc-900 border border-zinc-700 rounded-xl w-[460px] max-w-[92vw] flex flex-col shadow-2xl overflow-hidden">
+            <div class="p-4 border-b border-zinc-800 bg-zinc-950/60">
+                <h3 class="text-sm font-bold text-green-400 mono">CLOUD BOARD LOADED</h3>
+            </div>
+            <div class="p-4 space-y-4">
+                <p id="cloud-conflict-message" class="text-xs text-zinc-300 leading-relaxed">A remote cloud version of this board was found and loaded (prioritized over local). You also have a different local version saved on this device.</p>
+                <div class="flex flex-col gap-2">
+                    <button id="btn-cloud-keep-remote" class="w-full py-2 px-3 rounded-lg bg-green-950/80 hover:bg-green-900 border border-green-700 text-green-300 text-xs mono font-bold transition-colors">Keep Remote Board</button>
+                    <button id="btn-cloud-open-local-preview" class="w-full py-2 px-3 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 text-zinc-200 text-xs mono font-bold transition-colors">Open Local to Inspect &amp; Decide</button>
+                    <button id="btn-cloud-overwrite-local" class="w-full py-2 px-3 rounded-lg bg-red-950/80 hover:bg-red-900 border border-red-700 text-red-200 text-xs mono font-bold transition-colors">Overwrite Remote with Local Now</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Local Preview Decision Bar -->
+    <div id="cloud-preview-bar" class="fixed top-16 right-4 z-[9500] hidden bg-zinc-900/95 border border-zinc-700 rounded-lg p-3 shadow-xl backdrop-blur-md w-64 space-y-2">
+        <div class="text-[11px] mono font-bold text-green-400">LOCAL VERSION OPEN</div>
+        <p class="text-[11px] text-zinc-300">Inspecting your local board. Overwrite the cloud board with this one, or switch back to remote?</p>
+        <div class="flex flex-col gap-1.5">
+            <button id="btn-preview-overwrite-remote" class="w-full py-1.5 px-2 rounded bg-red-950/80 hover:bg-red-900 border border-red-700 text-red-200 text-[11px] mono font-bold">Overwrite Remote with Local</button>
+            <button id="btn-preview-restore-remote" class="w-full py-1.5 px-2 rounded bg-green-950/80 hover:bg-green-900 border border-green-700 text-green-300 text-[11px] mono font-bold">Revert to Remote Board</button>
         </div>
     </div>
 
@@ -795,9 +824,14 @@
             const curr = meta.boards.find(b => b.id === meta.activeId);
             if (!confirm(`Delete board "${curr ? curr.name : ''}"? This cannot be undone.`)) return;
             const delKey = getBoardStorageKey(meta.activeId);
+            const delId = meta.activeId;
             try { localStorage.removeItem(delKey); } catch (e) {}
             boardMemoryCache.delete(delKey);
             idbDeleteBoard(delKey);
+            if (window.deleteBoardFromFirestore) window.deleteBoardFromFirestore(delId);
+            (boardData.items || []).forEach(it => {
+                if (it && it.storagePath && window.deleteSupabaseMedia) window.deleteSupabaseMedia(it.storagePath, true);
+            });
             meta.boards = meta.boards.filter(b => b.id !== meta.activeId);
             meta.activeId = meta.boards[0].id;
             saveBoardsMeta(meta);
@@ -946,7 +980,12 @@
             };
 
             document.getElementById('btn-clear-notes').addEventListener('click', () => { boardData.items = boardData.items.filter(i => i.type !== 'note'); cleanOrphanLines(); clearSelection(); renderAll(true); saveState(); updateSidebar(); });
-            document.getElementById('btn-clear-images').addEventListener('click', () => { boardData.items = boardData.items.filter(i => i.type !== 'image'); cleanOrphanLines(); clearSelection(); renderAll(true); saveState(); updateSidebar(); });
+            document.getElementById('btn-clear-images').addEventListener('click', () => {
+                const removed = boardData.items.filter(i => i.type === 'image');
+                boardData.items = boardData.items.filter(i => i.type !== 'image');
+                removed.forEach(it => { if (it.storagePath && window.deleteSupabaseMedia) window.deleteSupabaseMedia(it.storagePath); });
+                cleanOrphanLines(); clearSelection(); renderAll(true); saveState(); updateSidebar();
+            });
             document.getElementById('btn-clear-nodes').addEventListener('click', () => { boardData.items = boardData.items.filter(i => i.type !== 'node'); cleanOrphanLines(); clearSelection(); renderAll(true); saveState(); updateSidebar(); });
             document.getElementById('btn-clear-videos').addEventListener('click', () => { boardData.items = boardData.items.filter(i => i.type !== 'youtube'); cleanOrphanLines(); clearSelection(); renderAll(true); saveState(); updateSidebar(); });
             document.getElementById('btn-clear-lines').addEventListener('click', () => { boardData.connections = []; clearSelection(); renderAll(); saveState(); });
@@ -1416,13 +1455,37 @@
             }
         }
 
-        function exportBoardJSON() {
+        function blobToDataUrl(blob) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = () => reject(reader.error || new Error('FileReader error'));
+                reader.readAsDataURL(blob);
+            });
+        }
+
+        async function exportBoardJSON() {
             const meta = getBoardsMeta();
             const curr = meta.boards.find(b => b.id === meta.activeId);
             const boardName = curr ? curr.name : 'Main Board';
+            const exportItems = JSON.parse(JSON.stringify(boardData.items || []));
+            if (navigator.onLine !== false) {
+                await Promise.all(exportItems.map(async (it) => {
+                    if (it && (it.type === 'image' || it.type === 'audio') && typeof it.url === 'string' && /^https?:\/\//i.test(it.url)) {
+                        try {
+                            const res = await fetch(it.url);
+                            if (res.ok) {
+                                const blob = await res.blob();
+                                it.url = await blobToDataUrl(blob);
+                                delete it.storagePath;
+                            }
+                        } catch (e) {}
+                    }
+                }));
+            }
             const exportData = {
                 name: boardName,
-                items: JSON.parse(JSON.stringify(boardData.items || [])),
+                items: exportItems,
                 connections: JSON.parse(JSON.stringify(boardData.connections || [])),
                 drawings: JSON.parse(JSON.stringify(boardData.drawings || []))
             };
@@ -1532,6 +1595,9 @@
         }
 
         function clearBoard() {
+            (boardData.items || []).forEach(it => {
+                if (it && it.storagePath && window.deleteSupabaseMedia) window.deleteSupabaseMedia(it.storagePath, true);
+            });
             boardData = { items: [], connections: [], drawings: [] };
             clearSelection(); renderAll(true); updateSidebar(); saveState();
         }
@@ -3354,16 +3420,16 @@
             updateSidebar();
         }
 
-        function createItem(type, url = null, title = null) {
+        function createItem(type, url = null, title = null, storagePath = null) {
             hideMenus();
             const pos = screenToWorld(state.startX, state.startY);
             const item = { id: generateId(), type: type, x: pos.x, y: pos.y, zIndex: ++state.zIndexCounter, locked: false };
             
             if (type === 'note') { item.width = 250; item.height = 250; item.title = 'New Note'; item.content = ''; item.fontSize = 14; }
             if (type === 'code') { item.width = 420; item.height = 280; item.title = 'Code Snippet'; item.language = 'python'; item.content = ''; item.fontSize = 12; }
-            if (type === 'image') { item.width = 300; item.url = url; item.caption = ''; item.fontSize = 12; }
+            if (type === 'image') { item.width = 300; item.url = url; item.caption = ''; item.fontSize = 12; if (storagePath) item.storagePath = storagePath; }
             if (type === 'youtube') { item.width = 400; item.height = 265; item.url = url; }
-            if (type === 'audio') { item.width = 350; item.url = url; item.title = title || 'Audio Log'; }
+            if (type === 'audio') { item.width = 350; item.url = url; item.title = title || 'Audio Log'; if (storagePath) item.storagePath = storagePath; }
             if (type === 'node') { item.width = 24; item.height = 24; }
             if (type === 'frame') { item.width = 400; item.height = 400; item.title = 'Zone'; item.zIndex = 0; }
             if (type === 'timeline') {
@@ -3484,6 +3550,9 @@
                 
                 boardData.items = boardData.items.filter(i => i.id !== id);
                 boardData.connections = boardData.connections.filter(c => c.source !== id && c.target !== id);
+                if (item && item.storagePath && window.deleteSupabaseMedia) {
+                    window.deleteSupabaseMedia(item.storagePath);
+                }
             });
             state.selectedLineIds.forEach(id => {
                 boardData.connections = boardData.connections.filter(c => c.id !== id);
@@ -3560,17 +3629,49 @@
             }
         }
 
-        function readImageFile(file) {
-            const reader = new FileReader();
-            reader.onload = (event) => createItem('image', event.target.result);
-            reader.readAsDataURL(file);
+        async function readImageFile(file) {
+            if (!file) return;
+            if (window.collabIsConnected && navigator.onLine !== false && window.uploadMediaToSupabase) {
+                try {
+                    const uploaded = await window.uploadMediaToSupabase(file);
+                    if (uploaded && uploaded.url) {
+                        createItem('image', uploaded.url, null, uploaded.storagePath);
+                        return;
+                    }
+                } catch (err) {
+                    showAlert('Image upload failed: ' + (err && err.message ? err.message : 'Unknown error'));
+                    return;
+                }
+            }
+            try {
+                const dataUrl = await blobToDataUrl(file);
+                if (dataUrl) createItem('image', dataUrl);
+            } catch (err) {
+                showAlert('Failed to read image file.');
+            }
         }
 
-        function readAudioFile(file) {
+        async function readAudioFile(file) {
+            if (!file) return;
             const defaultTitle = (file && file.name) ? file.name.replace(/\.[^/.]+$/, '') : 'Audio Log';
-            const reader = new FileReader();
-            reader.onload = (event) => createItem('audio', event.target.result, defaultTitle);
-            reader.readAsDataURL(file);
+            if (window.collabIsConnected && navigator.onLine !== false && window.uploadMediaToSupabase) {
+                try {
+                    const uploaded = await window.uploadMediaToSupabase(file);
+                    if (uploaded && uploaded.url) {
+                        createItem('audio', uploaded.url, defaultTitle, uploaded.storagePath);
+                        return;
+                    }
+                } catch (err) {
+                    showAlert('Audio upload failed: ' + (err && err.message ? err.message : 'Unknown error'));
+                    return;
+                }
+            }
+            try {
+                const dataUrl = await blobToDataUrl(file);
+                if (dataUrl) createItem('audio', dataUrl, defaultTitle);
+            } catch (err) {
+                showAlert('Failed to read audio file.');
+            }
         }
 
         function screenToWorld(x, y) {
@@ -3969,6 +4070,7 @@
         let ydoc = null;
         let peer = null;
         let isHost = false;
+        window.collabIsConnected = false;
         let dataConns = new Map(); // peerId -> DataConnection
         let remotePeers = new Map(); // peerId -> { name, color, x, y }
         let peerMeta = new Map(); // peerId -> { name, clientId, ip, viewOnly }
@@ -4034,6 +4136,364 @@
             try { localStorage.setItem(FB_AUTH_KEY, JSON.stringify(fbAuthCache)); } catch (e) {}
             return fbAuthCache;
         }
+
+        // --- Supabase Storage (Images & Audio, zero Base64) ---
+        const SUPABASE_URL = 'https://evifqmrtcmzipnhlweoa.supabase.co';
+        const SUPABASE_KEY = 'sb_publishable_ZPbvY_P7G3dzQ2mMZPOKiw_fj4pLEFh';
+        const SUPABASE_BUCKET = 'board-media';
+        const SB_AUTH_KEY = 'theory_board_sb_auth_v1';
+        let sbAuthCache = null;
+        try {
+            const rawSb = localStorage.getItem(SB_AUTH_KEY);
+            if (rawSb) sbAuthCache = JSON.parse(rawSb);
+        } catch (e) {}
+
+        async function ensureSupabaseAuth(forceRefresh = false) {
+            const now = Date.now();
+            if (!forceRefresh && sbAuthCache && sbAuthCache.accessToken && sbAuthCache.uid && sbAuthCache.expiresAt && now < sbAuthCache.expiresAt - 60000) {
+                return sbAuthCache;
+            }
+            if (!forceRefresh && sbAuthCache && sbAuthCache.refreshToken) {
+                try {
+                    const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY },
+                        body: JSON.stringify({ refresh_token: sbAuthCache.refreshToken })
+                    });
+                    if (res.ok) {
+                        const data = await res.json();
+                        sbAuthCache = {
+                            accessToken: data.access_token,
+                            refreshToken: data.refresh_token,
+                            uid: data.user && data.user.id,
+                            expiresAt: now + (parseInt(data.expires_in, 10) || 3600) * 1000
+                        };
+                        try { localStorage.setItem(SB_AUTH_KEY, JSON.stringify(sbAuthCache)); } catch (e) {}
+                        if (sbAuthCache.uid) return sbAuthCache;
+                    }
+                } catch (e) {}
+            }
+            const res = await fetch(`${SUPABASE_URL}/auth/v1/signup`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY },
+                body: JSON.stringify({})
+            });
+            if (!res.ok) throw new Error(`Supabase Auth HTTP ${res.status}`);
+            const data = await res.json();
+            sbAuthCache = {
+                accessToken: data.access_token,
+                refreshToken: data.refresh_token,
+                uid: data.user && data.user.id,
+                expiresAt: now + (parseInt(data.expires_in, 10) || 3600) * 1000
+            };
+            try { localStorage.setItem(SB_AUTH_KEY, JSON.stringify(sbAuthCache)); } catch (e) {}
+            return sbAuthCache;
+        }
+
+        window.uploadMediaToSupabase = async function(file) {
+            if (!file) return null;
+            let auth = await ensureSupabaseAuth();
+            const safeExt = ((file.name || '').split('.').pop() || '').replace(/[^a-zA-Z0-9]/g, '').toLowerCase() || (file.type && file.type.split('/')[1] ? file.type.split('/')[1].replace(/[^a-zA-Z0-9]/g, '') : 'bin');
+            const objectPath = `${auth.uid}/${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${safeExt}`;
+            const doUpload = async (token, path) => fetch(`${SUPABASE_URL}/storage/v1/object/${SUPABASE_BUCKET}/${path}`, {
+                method: 'POST',
+                headers: {
+                    apikey: SUPABASE_KEY,
+                    Authorization: `Bearer ${token}`,
+                    'Content-Type': file.type || 'application/octet-stream',
+                    'x-upsert': 'true'
+                },
+                body: file
+            });
+            let res = await doUpload(auth.accessToken, objectPath);
+            if (res.status === 401) {
+                auth = await ensureSupabaseAuth(true);
+                res = await doUpload(auth.accessToken, objectPath);
+            }
+            if (!res.ok) {
+                const txt = await res.text().catch(() => '');
+                throw new Error(`Upload HTTP ${res.status}${txt ? ': ' + txt : ''}`);
+            }
+            const publicUrl = `${SUPABASE_URL}/storage/v1/object/public/${SUPABASE_BUCKET}/${objectPath}`;
+            return { url: publicUrl, storagePath: objectPath };
+        };
+
+        window.deleteSupabaseMedia = async function(storagePath, force = false) {
+            if (!storagePath) return;
+            if (!force && (boardData.items || []).some(it => it && it.storagePath === storagePath)) return;
+            try {
+                let auth = await ensureSupabaseAuth();
+                if (!storagePath.startsWith(auth.uid + '/')) return;
+                let res = await fetch(`${SUPABASE_URL}/storage/v1/object/${SUPABASE_BUCKET}/${storagePath}`, {
+                    method: 'DELETE',
+                    headers: {
+                        apikey: SUPABASE_KEY,
+                        Authorization: `Bearer ${auth.accessToken}`
+                    }
+                });
+                if (res.status === 401) {
+                    auth = await ensureSupabaseAuth(true);
+                    await fetch(`${SUPABASE_URL}/storage/v1/object/${SUPABASE_BUCKET}/${storagePath}`, {
+                        method: 'DELETE',
+                        headers: {
+                            apikey: SUPABASE_KEY,
+                            Authorization: `Bearer ${auth.accessToken}`
+                        }
+                    });
+                }
+            } catch (e) {
+                console.warn('[Supabase] Delete media error:', e);
+            }
+        };
+
+        // --- Cloud Firestore Board Save (Host / Local Owner only, 1-min dirty auto-save + manual Save) ---
+        const FIRESTORE_BASE = 'https://firestore.googleapis.com/v1/projects/fnaf-theory-board/databases/(default)/documents';
+        const cloudSaveBtn = document.getElementById('btn-cloud-save');
+        const lastCloudSavedSnap = new Map(); // boardId -> snap string
+        const cloudMediaUploadCache = new Map(); // dataUrl -> { url, storagePath }
+
+        function dataUrlToBlob(dataUrl) {
+            const parts = dataUrl.split(',');
+            const meta = parts[0] || '';
+            const mimeMatch = meta.match(/data:([^;]+);/i);
+            const mime = mimeMatch ? mimeMatch[1] : 'application/octet-stream';
+            const bstr = atob(parts[1] || '');
+            let n = bstr.length;
+            const u8arr = new Uint8Array(n);
+            while (n--) u8arr[n] = bstr.charCodeAt(n);
+            return new Blob([u8arr], { type: mime });
+        }
+
+        function getCurrentBoardPayloadJson() {
+            return JSON.stringify({
+                name: getActiveBoardName(),
+                items: boardData.items || [],
+                connections: boardData.connections || [],
+                drawings: boardData.drawings || []
+            });
+        }
+
+        async function getCloudSafeBoardPayloadJson() {
+            const itemsCopy = JSON.parse(JSON.stringify(boardData.items || []));
+            if (window.uploadMediaToSupabase) {
+                for (const it of itemsCopy) {
+                    if (it && (it.type === 'image' || it.type === 'audio') && typeof it.url === 'string' && /^data:(image|audio)\//i.test(it.url)) {
+                        let uploaded = cloudMediaUploadCache.get(it.url);
+                        if (!uploaded) {
+                            const blob = dataUrlToBlob(it.url);
+                            const ext = (blob.type.split('/')[1] || 'bin').replace(/[^a-zA-Z0-9]/g, '');
+                            const file = new File([blob], `media_${Date.now()}.${ext}`, { type: blob.type });
+                            uploaded = await window.uploadMediaToSupabase(file);
+                            if (uploaded && uploaded.url) {
+                                cloudMediaUploadCache.set(it.url, uploaded);
+                            }
+                        }
+                        if (uploaded && uploaded.url) {
+                            it.url = uploaded.url;
+                            it.storagePath = uploaded.storagePath;
+                        }
+                    }
+                }
+            }
+            return JSON.stringify({
+                name: getActiveBoardName(),
+                items: itemsCopy,
+                connections: boardData.connections || [],
+                drawings: boardData.drawings || []
+            });
+        }
+
+        async function saveBoardToFirestore(manual = false) {
+            if (window.collabIsGuest) return false;
+            const meta = getBoardsMeta();
+            const boardId = meta.activeId || 'default';
+            const rawSnap = getCurrentBoardPayloadJson();
+            if (!manual && lastCloudSavedSnap.get(boardId) === rawSnap) return true;
+            if (cloudSaveBtn && manual) cloudSaveBtn.textContent = 'Saving...';
+            try {
+                const snap = await getCloudSafeBoardPayloadJson();
+                let auth = await ensureFirebaseAuth();
+                const docId = `${auth.uid}_${boardId}`;
+                const body = JSON.stringify({
+                    fields: {
+                        ownerUid: { stringValue: auth.uid },
+                        boardId: { stringValue: boardId },
+                        name: { stringValue: getActiveBoardName() },
+                        payload: { stringValue: snap },
+                        updatedAt: { integerValue: String(Date.now()) }
+                    }
+                });
+                const doPatch = (token) => fetch(`${FIRESTORE_BASE}/boards/${encodeURIComponent(docId)}`, {
+                    method: 'PATCH',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Authorization: `Bearer ${token}`
+                    },
+                    body
+                });
+                let res = await doPatch(auth.idToken);
+                if (res.status === 401) {
+                    auth = await ensureFirebaseAuth(true);
+                    res = await doPatch(auth.idToken);
+                }
+                if (!res.ok) throw new Error(`Firestore HTTP ${res.status}`);
+                lastCloudSavedSnap.set(boardId, rawSnap);
+                if (cloudSaveBtn && manual) {
+                    cloudSaveBtn.textContent = 'Saved!';
+                    setTimeout(() => { cloudSaveBtn.textContent = 'Save'; }, 1500);
+                }
+                return true;
+            } catch (e) {
+                console.warn('[Firestore] Save error:', e);
+                if (cloudSaveBtn && manual) {
+                    cloudSaveBtn.textContent = 'Save';
+                    showAlert('Could not save to Firestore: ' + (e && e.message ? e.message : 'Check Firestore rules/database.'));
+                }
+                return false;
+            }
+        }
+
+        window.deleteBoardFromFirestore = async function(boardId) {
+            if (!boardId || window.collabIsGuest) return;
+            try {
+                let auth = await ensureFirebaseAuth();
+                const docId = `${auth.uid}_${boardId}`;
+                await fetch(`${FIRESTORE_BASE}/boards/${encodeURIComponent(docId)}`, {
+                    method: 'DELETE',
+                    headers: { Authorization: `Bearer ${auth.idToken}` }
+                });
+                lastCloudSavedSnap.delete(boardId);
+            } catch (e) {}
+        };
+
+        let pendingConflictLocalSnap = null;
+        let pendingConflictRemoteSnap = null;
+        const cloudConflictModal = document.getElementById('cloud-conflict-modal');
+        const cloudPreviewBar = document.getElementById('cloud-preview-bar');
+        const viewLocalCopyBtn = document.getElementById('btn-view-local-copy');
+
+        if (viewLocalCopyBtn) {
+            viewLocalCopyBtn.addEventListener('click', () => {
+                if (pendingConflictLocalSnap && cloudConflictModal) {
+                    cloudConflictModal.style.display = 'flex';
+                }
+            });
+        }
+
+        function applyCloudOrLocalSnap(snapStr, syncPeers = true) {
+            const parsed = JSON.parse(snapStr);
+            boardData = {
+                items: parsed.items || [],
+                connections: parsed.connections || [],
+                drawings: parsed.drawings || []
+            };
+            if (parsed.name && typeof parsed.name === 'string') {
+                const meta = getBoardsMeta();
+                const curr = meta.boards.find(b => b.id === meta.activeId);
+                if (curr && curr.name !== parsed.name) {
+                    curr.name = parsed.name;
+                    saveBoardsMeta(meta);
+                    renderBoardSelector();
+                }
+            }
+            clearSelection();
+            renderAll(true);
+            updateSidebar();
+            saveState();
+            if (syncPeers && window.collabSyncLocalToYjs) window.collabSyncLocalToYjs();
+        }
+
+        document.getElementById('btn-cloud-keep-remote')?.addEventListener('click', () => {
+            pendingConflictLocalSnap = null;
+            pendingConflictRemoteSnap = null;
+            if (cloudConflictModal) cloudConflictModal.style.display = 'none';
+            if (cloudPreviewBar) cloudPreviewBar.classList.add('hidden');
+            if (viewLocalCopyBtn) viewLocalCopyBtn.classList.add('hidden');
+        });
+
+        document.getElementById('btn-cloud-open-local-preview')?.addEventListener('click', () => {
+            if (cloudConflictModal) cloudConflictModal.style.display = 'none';
+            if (pendingConflictLocalSnap) {
+                applyCloudOrLocalSnap(pendingConflictLocalSnap, true);
+                if (cloudPreviewBar) cloudPreviewBar.classList.remove('hidden');
+            }
+        });
+
+        document.getElementById('btn-cloud-overwrite-local')?.addEventListener('click', async () => {
+            if (cloudConflictModal) cloudConflictModal.style.display = 'none';
+            if (cloudPreviewBar) cloudPreviewBar.classList.add('hidden');
+            if (viewLocalCopyBtn) viewLocalCopyBtn.classList.add('hidden');
+            if (pendingConflictLocalSnap) {
+                applyCloudOrLocalSnap(pendingConflictLocalSnap, true);
+                pendingConflictLocalSnap = null;
+                pendingConflictRemoteSnap = null;
+                await saveBoardToFirestore(true);
+            }
+        });
+
+        document.getElementById('btn-preview-overwrite-remote')?.addEventListener('click', async () => {
+            if (cloudPreviewBar) cloudPreviewBar.classList.add('hidden');
+            if (viewLocalCopyBtn) viewLocalCopyBtn.classList.add('hidden');
+            pendingConflictLocalSnap = null;
+            pendingConflictRemoteSnap = null;
+            await saveBoardToFirestore(true);
+        });
+
+        document.getElementById('btn-preview-restore-remote')?.addEventListener('click', () => {
+            if (cloudPreviewBar) cloudPreviewBar.classList.add('hidden');
+            if (pendingConflictRemoteSnap) {
+                applyCloudOrLocalSnap(pendingConflictRemoteSnap, true);
+                const meta = getBoardsMeta();
+                lastCloudSavedSnap.set(meta.activeId || 'default', pendingConflictRemoteSnap);
+            }
+            if (viewLocalCopyBtn) viewLocalCopyBtn.classList.remove('hidden');
+        });
+
+        async function syncHostBoardWithFirestoreOnConnect() {
+            if (!isHost || window.collabIsGuest) return;
+            try {
+                const auth = await ensureFirebaseAuth();
+                const meta = getBoardsMeta();
+                const boardId = meta.activeId || 'default';
+                const docId = `${auth.uid}_${boardId}`;
+                const res = await fetch(`${FIRESTORE_BASE}/boards/${encodeURIComponent(docId)}`, {
+                    headers: { Authorization: `Bearer ${auth.idToken}` }
+                });
+                const localSnap = getCurrentBoardPayloadJson();
+                if (res.status === 404) {
+                    await saveBoardToFirestore(false);
+                    return;
+                }
+                if (!res.ok) return;
+                const doc = await res.json();
+                const remoteSnap = doc && doc.fields && doc.fields.payload && doc.fields.payload.stringValue;
+                if (remoteSnap && remoteSnap !== localSnap) {
+                    // Prioritize remote board silently and show button to open local copy on demand
+                    pendingConflictLocalSnap = localSnap;
+                    pendingConflictRemoteSnap = remoteSnap;
+                    applyCloudOrLocalSnap(remoteSnap, true);
+                    lastCloudSavedSnap.set(boardId, remoteSnap);
+                    if (viewLocalCopyBtn) viewLocalCopyBtn.classList.remove('hidden');
+                } else if (remoteSnap) {
+                    lastCloudSavedSnap.set(boardId, remoteSnap);
+                }
+            } catch (e) {}
+        }
+
+        if (cloudSaveBtn) {
+            cloudSaveBtn.addEventListener('click', () => saveBoardToFirestore(true));
+        }
+
+        // 1-minute dirty-checked Firestore auto-save (Host / Local Owner only)
+        setInterval(() => {
+            if (!window.collabIsGuest) saveBoardToFirestore(false);
+        }, 60000);
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'hidden' && !window.collabIsGuest) {
+                saveBoardToFirestore(false);
+            }
+        });
 
         const publicCheck = document.getElementById('collab-public-check');
         const hostPwBtn = document.getElementById('btn-collab-password');
@@ -5077,6 +5537,7 @@
                 let connectTimer = null;
                 let lastIceState = 'new';
                 peer.on('open', () => {
+                    window.collabIsConnected = true;
                     console.info('[Collab] Guest peer open, connecting to', hostPeerId);
                     const conn = peer.connect(hostPeerId);
                     setupDataConn(conn);
@@ -5121,6 +5582,7 @@
             hasInitialSync = false;
             peer = new Peer(hostPeerId, PEER_OPTIONS);
             peer.on('open', () => {
+                window.collabIsConnected = true;
                 initYdoc();
                 hasInitialSync = true;
                 // Seed Yjs with current local board so joining guests receive it immediately
@@ -5128,6 +5590,7 @@
                 if (yUndoManager) yUndoManager.clear();
                 setCollabStatus('online');
                 if (publicCheck && publicCheck.checked) publishPublicRoom();
+                syncHostBoardWithFirestoreOnConnect();
             });
             peer.on('connection', (conn) => {
                 setupDataConn(conn);
@@ -5142,6 +5605,7 @@
                 if (err && err.type === 'unavailable-id') {
                     try { peer.destroy(); } catch (e) {}
                     peer = null;
+                    window.collabIsConnected = false;
                     if (hostOnly || (lastDisconnectedHostRoom === cleanRoom && Date.now() - lastDisconnectedAt < 60000)) {
                         lastDisconnectedHostRoom = null;
                         const freshRoom = 'fnaf-' + Math.random().toString(36).slice(2, 7);
@@ -5254,6 +5718,7 @@
                 try { peer.destroy(); } catch (e) {}
                 peer = null;
             }
+            window.collabIsConnected = false;
             if (yUndoManager) {
                 try { yUndoManager.destroy(); } catch (e) {}
                 yUndoManager = null;
