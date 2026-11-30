@@ -4792,6 +4792,12 @@
                     }
                     detectConnRemoteIp(conn);
                 } else {
+                    if (!hasInitialSync) {
+                        boardData = { items: [], connections: [], drawings: [] };
+                        clearSelection();
+                        renderAll();
+                        updateSidebar();
+                    }
                     try {
                         conn.send({
                             type: 'hello',
@@ -5025,11 +5031,6 @@
                 isHost = false;
                 window.collabIsGuest = true;
                 hasInitialSync = false;
-                // Clear local view immediately without touching localStorage while waiting for host sync
-                boardData = { items: [], connections: [], drawings: [] };
-                clearSelection();
-                renderAll();
-                updateSidebar();
                 initYdoc();
                 peer = new Peer(PEER_OPTIONS);
                 let connectTimer = null;
@@ -5103,6 +5104,13 @@
                 removePublicRoom(currentPublishedRoomId, false);
             }
             window.collabIsGuest = false;
+            try {
+                const cleanUrl = new URL(window.location.href);
+                if (cleanUrl.searchParams.has('room')) {
+                    cleanUrl.searchParams.delete('room');
+                    window.history.replaceState({}, '', cleanUrl.toString());
+                }
+            } catch (e) {}
             dataConns.forEach(c => {
                 if (isConnReady(c) && peer) {
                     try { c.send({ type: 'bye', id: peer.id }); } catch (e) {}
