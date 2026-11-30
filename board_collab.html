@@ -3979,6 +3979,8 @@
         let hasInitialSync = false;
         let pendingRemoteRender = false;
         let lastCursorSent = 0;
+        let lastDisconnectedHostRoom = null;
+        let lastDisconnectedAt = 0;
 
         const FIREBASE_DB_URL = 'https://fnaf-theory-board-default-rtdb.firebaseio.com';
         const FIREBASE_API_KEY = 'AIzaSyA_KWwBVjHiicBiDV7hdTL9g_p2GNxKTcI';
@@ -5091,6 +5093,14 @@
             peer.on('error', (err) => {
                 if (err && err.type === 'unavailable-id') {
                     try { peer.destroy(); } catch (e) {}
+                    peer = null;
+                    if (lastDisconnectedHostRoom === cleanRoom && Date.now() - lastDisconnectedAt < 15000) {
+                        lastDisconnectedHostRoom = null;
+                        setTimeout(() => {
+                            if (!peer) connectRoom(cleanRoom);
+                        }, 1200);
+                        return;
+                    }
                     startAsGuest();
                 } else {
                     console.warn('PeerJS host error:', err);
@@ -5100,6 +5110,11 @@
 
         function disconnectRoom() {
             const wasGuest = !isHost && !!peer;
+            const wasHost = isHost && !!peer;
+            if (wasHost && roomInput && roomInput.value) {
+                lastDisconnectedHostRoom = roomInput.value.trim().replace(/[^a-zA-Z0-9_-]/g, '-');
+                lastDisconnectedAt = Date.now();
+            }
             if (isHost && (currentPublishedRoomId || (publicCheck && publicCheck.checked))) {
                 removePublicRoom(currentPublishedRoomId, false);
             }
@@ -5129,6 +5144,7 @@
             setViewOnlyMode(false);
             if (peersModal) peersModal.style.display = 'none';
             if (peer) {
+                try { peer.disconnect(); } catch (e) {}
                 try { peer.destroy(); } catch (e) {}
                 peer = null;
             }
