@@ -4322,9 +4322,11 @@
         };
 
         // --- Cloud Firestore Board Save (Host / Local Owner only, 1-min dirty auto-save + manual Save) ---
-        const FIRESTORE_BASE = 'https://firestore.googleapis.com/v1/projects/fnaf-theory-board/databases/fnaf-theory-board/documents';
+        const FIRESTORE_BASE = 'https://firestore.googleapis.com/v1/projects/fnaf-theory-board/databases/(default)/documents';
         const cloudSaveBtn = document.getElementById('btn-cloud-save');
         const lastCloudSavedSnap = new Map(); // boardId -> snap string
+        let activeCollabCloudDocId = null;
+        let pendingPromotedCloudDocId = null;
         const SB_MEDIA_CACHE_KEY = 'theory_board_sb_media_cache_v1';
         const cloudMediaUploadCache = new Map(); // hash -> { url, storagePath }
         try {
@@ -4423,17 +4425,28 @@
             try {
                 const snap = await getCloudSafeBoardPayloadJson();
                 let auth = await ensureFirebaseAuth();
-                const docId = `${auth.uid}_${boardId}`;
-                const body = JSON.stringify({
-                    fields: {
+                const isSharedDoc = !!activeCollabCloudDocId;
+                const docId = activeCollabCloudDocId || `${auth.uid}_${boardId}`;
+                const fields = isSharedDoc
+                    ? {
+                        name: { stringValue: getActiveBoardName() },
+                        payload: { stringValue: snap },
+                        updatedAt: { integerValue: String(Date.now()) },
+                        sharedEdit: { booleanValue: true }
+                    }
+                    : {
                         ownerUid: { stringValue: auth.uid },
                         boardId: { stringValue: boardId },
                         name: { stringValue: getActiveBoardName() },
                         payload: { stringValue: snap },
-                        updatedAt: { integerValue: String(Date.now()) }
-                    }
-                });
-                const doPatch = (token) => fetch(`${FIRESTORE_BASE}/boards/${encodeURIComponent(docId)}`, {
+                        updatedAt: { integerValue: String(Date.now()) },
+                        sharedEdit: { booleanValue: true }
+                    };
+                const body = JSON.stringify({ fields });
+                const maskQuery = isSharedDoc
+                    ? '?updateMask.fieldPaths=name&updateMask.fieldPaths=payload&updateMask.fieldPaths=updatedAt&updateMask.fieldPaths=sharedEdit'
+                    : '';
+                const doPatch = (token) => fetch(`${FIRESTORE_BASE}/boards/${encodeURIComponent(docId)}${maskQuery}`, {
                     method: 'PATCH',
                     headers: {
                         'Content-Type': 'application/json',
@@ -4565,7 +4578,7 @@
                 let auth = await ensureFirebaseAuth();
                 const meta = getBoardsMeta();
                 const boardId = meta.activeId || 'default';
-                const docId = `${auth.uid}_${boardId}`;
+                const docId = activeCollabCloudDocId || `${auth.uid}_${boardId}`;
                 const doGet = (token) => fetch(`${FIRESTORE_BASE}/boards/${encodeURIComponent(docId)}`, {
                     headers: { Authorization: `Bearer ${token}` }
                 });
@@ -5507,7 +5520,10 @@
                 } else if (msg.type === 'promote-host') {
                     const nextRoom = msg.nextRoomId;
                     const wasPublic = !!msg.wasPublic;
+                    pendingPromotedCloudDocId = msg.cloudDocId || null;
                     disconnectRoom(true);
+                    activeCollabCloudDocId = pendingPromotedCloudDocId;
+                    pendingPromotedCloudDocId = null;
                     if (nextRoom) {
                         roomInput.value = nextRoom;
                         if (publicCheck) publicCheck.checked = wasPublic;
@@ -5740,7 +5756,7 @@
                 if (yUndoManager) yUndoManager.clear();
                 setCollabStatus('online');
                 if (publicCheck && publicCheck.checked) publishPublicRoom();
-                syncHostBoardWithFirestoreOnConnect();
+                if (!preserveLocalView) syncHostBoardWithFirestoreOnConnect();
             });
             peer.on('connection', (conn) => {
                 setupDataConn(conn);
@@ -5808,10 +5824,13 @@
             }
             const nextRoomId = 'fnaf-' + Math.random().toString(36).slice(2, 7);
             const wasPublic = !!(publicCheck && publicCheck.checked);
+            const meta = getBoardsMeta();
+            const activeBoardId = meta.activeId || 'default';
+            const cloudDocId = activeCollabCloudDocId || (fbAuthCache && fbAuthCache.uid ? `${fbAuthCache.uid}_${activeBoardId}` : null);
             const bestConn = dataConns.get(bestPid);
             if (bestConn && isConnReady(bestConn)) {
                 try {
-                    bestConn.send({ type: 'promote-host', nextRoomId, wasPublic });
+                    bestConn.send({ type: 'promote-host', nextRoomId, wasPublic, cloudDocId });
                 } catch (e) {}
             }
             dataConns.forEach((c, pid) => {
@@ -5837,6 +5856,7 @@
         }
 
         function disconnectRoom(preserveBoard = false) {
+            if (!preserveBoard) activeCollabCloudDocId = null;
             const wasGuest = !isHost && !!peer;
             const wasHost = isHost && !!peer;
             if (wasHost && roomInput && roomInput.value) {
