@@ -1268,6 +1268,10 @@
                 clearTimeout(liveTextSyncTimer);
                 liveTextSyncTimer = null;
             }
+            if (!window.collabIsGuest) {
+                const activeMeta = getBoardsMeta();
+                boardData.boardId = boardData.boardId || activeMeta.activeId || 'default';
+            }
             const snap = JSON.stringify(boardData);
             if (!isRestoringHistory) pushHistory(snap);
             if (!window.collabIsGuest) {
@@ -1293,12 +1297,15 @@
 
         function loadState() {
             renderBoardSelector();
+            const activeMeta = getBoardsMeta();
+            const fallbackBoardId = activeMeta.activeId || 'default';
             const key = getActiveBoardStorageKey();
             let loadedFromSync = false;
             const mem = boardMemoryCache.get(key);
             if (mem && mem.snap) {
                 try {
                     const parsed = JSON.parse(mem.snap);
+                    boardData.boardId = parsed.boardId || fallbackBoardId;
                     boardData.items = parsed.items || [];
                     boardData.connections = parsed.connections || [];
                     boardData.drawings = parsed.drawings || [];
@@ -1310,6 +1317,7 @@
                     const saved = localStorage.getItem(key);
                     if (saved) {
                         const parsed = JSON.parse(saved);
+                        boardData.boardId = parsed.boardId || fallbackBoardId;
                         boardData.items = parsed.items || [];
                         boardData.connections = parsed.connections || [];
                         boardData.drawings = parsed.drawings || [];
@@ -1318,6 +1326,7 @@
                 } catch (e) {}
             }
             if (!loadedFromSync) {
+                boardData.boardId = fallbackBoardId;
                 boardData.items.push({
                     id: generateId(), type: 'note', x: window.innerWidth/2 - 175, y: window.innerHeight/2 - 100,
                     width: 350, height: 200, zIndex: 10, title: 'Welcome to Theory Board',
@@ -1491,6 +1500,7 @@
                 }));
             }
             const exportData = {
+                boardId: boardData.boardId || (meta.activeId || 'default'),
                 name: boardName,
                 items: exportItems,
                 connections: JSON.parse(JSON.stringify(boardData.connections || [])),
@@ -1530,6 +1540,7 @@
             historyIndex = -1;
             clearSelection();
             boardData = {
+                boardId: targetBoardId,
                 items: parsed.items || [],
                 connections: parsed.connections || [],
                 drawings: parsed.drawings || []
@@ -1581,20 +1592,24 @@
                     }
                     const fallbackName = file.name.replace(/\.json$/i, '').trim() || 'Imported Board';
                     const importedName = (typeof parsed.name === 'string' && parsed.name.trim()) ? parsed.name.trim() : fallbackName;
+                    const importedBoardId = (typeof parsed.boardId === 'string' && parsed.boardId.trim()) ? parsed.boardId.trim() : null;
                     const meta = getBoardsMeta();
-                    const existing = meta.boards.find(b => (b.name || '').trim().toLowerCase() === importedName.toLowerCase());
+                    const existing = meta.boards.find(b =>
+                        (importedBoardId && b.id === importedBoardId) ||
+                        (b.name || '').trim().toLowerCase() === importedName.toLowerCase()
+                    );
 
                     if (existing) {
                         const altName = getNextNumberedBoardName(importedName, meta.boards);
                         pendingImportData = { parsed, existingId: existing.id, altName };
                         document.getElementById('import-conflict-message').textContent =
-                            `A board named "${importedName}" already exists. Do you want to overwrite it (this replaces its current contents), or create it as a new board named "${altName}"?`;
+                            `A board "${existing.name || importedName}" already exists. Do you want to overwrite it (this replaces its current contents), or create it as a new board named "${altName}"?`;
                         document.getElementById('btn-import-create-new').textContent = `Create as "${altName}"`;
                         document.getElementById('import-conflict-modal').style.display = 'flex';
                         return;
                     }
 
-                    const id = 'b_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+                    const id = importedBoardId || ('b_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5));
                     applyImportedBoardData(parsed, id, importedName);
                 } catch (err) { showAlert("Invalid board file"); }
             };
@@ -4329,6 +4344,8 @@
         let pendingPromotedCloudDocId = null;
         let activeCollabBoardName = null;
         let pendingPromotedBoardName = null;
+        let activeCollabBoardId = null;
+        let pendingPromotedBoardId = null;
         const SB_MEDIA_CACHE_KEY = 'theory_board_sb_media_cache_v1';
         const cloudMediaUploadCache = new Map(); // hash -> { url, storagePath }
         try {
@@ -4376,9 +4393,15 @@
             return new Blob([u8arr], { type: mime });
         }
 
+        function getActiveBoardId() {
+            const meta = getBoardsMeta();
+            return activeCollabBoardId || (boardData && boardData.boardId) || meta.activeId || 'default';
+        }
+
         function getCurrentBoardPayloadJson() {
             return JSON.stringify({
-                name: getActiveBoardName(),
+                boardId: getActiveBoardId(),
+                name: activeCollabBoardName || getActiveBoardName(),
                 items: boardData.items || [],
                 connections: boardData.connections || [],
                 drawings: boardData.drawings || []
@@ -4410,6 +4433,7 @@
                 }
             }
             return JSON.stringify({
+                boardId: getActiveBoardId(),
                 name: activeCollabBoardName || getActiveBoardName(),
                 items: itemsCopy,
                 connections: boardData.connections || [],
@@ -4419,36 +4443,25 @@
 
         async function saveBoardToFirestore(manual = false) {
             if (window.collabIsGuest) return false;
-            const meta = getBoardsMeta();
-            const boardId = meta.activeId || 'default';
+            const boardId = getActiveBoardId();
             const rawSnap = getCurrentBoardPayloadJson();
             if (!manual && lastCloudSavedSnap.get(boardId) === rawSnap) return true;
             if (cloudSaveBtn && manual) cloudSaveBtn.textContent = 'Saving...';
             try {
                 const snap = await getCloudSafeBoardPayloadJson();
                 let auth = await ensureFirebaseAuth();
-                const isSharedDoc = !!activeCollabCloudDocId;
-                const docId = activeCollabCloudDocId || `${auth.uid}_${boardId}`;
-                const fields = isSharedDoc
-                    ? {
-                        name: { stringValue: activeCollabBoardName || getActiveBoardName() },
-                        payload: { stringValue: snap },
-                        updatedAt: { integerValue: String(Date.now()) },
-                        sharedEdit: { booleanValue: true }
-                    }
-                    : {
+                const docId = `${auth.uid}_${boardId}`;
+                const body = JSON.stringify({
+                    fields: {
                         ownerUid: { stringValue: auth.uid },
                         boardId: { stringValue: boardId },
                         name: { stringValue: activeCollabBoardName || getActiveBoardName() },
                         payload: { stringValue: snap },
                         updatedAt: { integerValue: String(Date.now()) },
                         sharedEdit: { booleanValue: true }
-                    };
-                const body = JSON.stringify({ fields });
-                const maskQuery = isSharedDoc
-                    ? '?updateMask.fieldPaths=name&updateMask.fieldPaths=payload&updateMask.fieldPaths=updatedAt&updateMask.fieldPaths=sharedEdit'
-                    : '';
-                const doPatch = (token) => fetch(`${FIRESTORE_BASE}/boards/${encodeURIComponent(docId)}${maskQuery}`, {
+                    }
+                });
+                const doPatch = (token) => fetch(`${FIRESTORE_BASE}/boards/${encodeURIComponent(docId)}`, {
                     method: 'PATCH',
                     headers: {
                         'Content-Type': 'application/json',
@@ -4462,6 +4475,10 @@
                     res = await doPatch(auth.idToken);
                 }
                 if (!res.ok) throw new Error(`Firestore HTTP ${res.status}`);
+                if (activeCollabCloudDocId && activeCollabCloudDocId !== docId) {
+                    await deleteFirestoreDocById(activeCollabCloudDocId, auth);
+                    activeCollabCloudDocId = null;
+                }
                 lastCloudSavedSnap.set(boardId, rawSnap);
                 if (cloudSaveBtn && manual) {
                     cloudSaveBtn.textContent = 'Saved!';
@@ -4507,7 +4524,9 @@
 
         function applyCloudOrLocalSnap(snapStr, syncPeers = true) {
             const parsed = JSON.parse(snapStr);
+            const activeMeta = getBoardsMeta();
             boardData = {
+                boardId: parsed.boardId || activeMeta.activeId || 'default',
                 items: parsed.items || [],
                 connections: parsed.connections || [],
                 drawings: parsed.drawings || []
@@ -4574,14 +4593,72 @@
             if (viewLocalCopyBtn) viewLocalCopyBtn.classList.remove('hidden');
         });
 
-        async function syncHostBoardWithFirestoreOnConnect() {
+        async function findFirestoreBoardByBoardId(boardId, auth) {
+            if (!boardId) return null;
+            const queryBody = JSON.stringify({
+                structuredQuery: {
+                    from: [{ collectionId: 'boards' }],
+                    where: {
+                        fieldFilter: {
+                            field: { fieldPath: 'boardId' },
+                            op: 'EQUAL',
+                            value: { stringValue: boardId }
+                        }
+                    },
+                    limit: 1
+                }
+            });
+            const doQuery = (token) => fetch(`${FIRESTORE_BASE}:runQuery`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${token}`
+                },
+                body: queryBody
+            });
+            let res = await doQuery(auth.idToken);
+            if (res.status === 401) {
+                auth = await ensureFirebaseAuth(true);
+                res = await doQuery(auth.idToken);
+            }
+            if (!res.ok) return null;
+            const rows = await res.json();
+            if (!Array.isArray(rows)) return null;
+            for (const row of rows) {
+                if (row && row.document && row.document.name) {
+                    return {
+                        docId: row.document.name.split('/').pop(),
+                        doc: row.document
+                    };
+                }
+            }
+            return null;
+        }
+
+        async function deleteFirestoreDocById(docId, auth) {
+            if (!docId) return;
+            try {
+                let res = await fetch(`${FIRESTORE_BASE}/boards/${encodeURIComponent(docId)}`, {
+                    method: 'DELETE',
+                    headers: { Authorization: `Bearer ${auth.idToken}` }
+                });
+                if (res.status === 401) {
+                    auth = await ensureFirebaseAuth(true);
+                    await fetch(`${FIRESTORE_BASE}/boards/${encodeURIComponent(docId)}`, {
+                        method: 'DELETE',
+                        headers: { Authorization: `Bearer ${auth.idToken}` }
+                    });
+                }
+            } catch (e) {}
+        }
+
+        async function syncHostBoardWithFirestoreOnConnect(isHostPromotion = false) {
             if (!isHost || window.collabIsGuest) return;
             try {
                 let auth = await ensureFirebaseAuth();
-                const meta = getBoardsMeta();
-                const boardId = meta.activeId || 'default';
-                const docId = activeCollabCloudDocId || `${auth.uid}_${boardId}`;
-                const doGet = (token) => fetch(`${FIRESTORE_BASE}/boards/${encodeURIComponent(docId)}`, {
+                const boardId = getActiveBoardId();
+                const myDocId = `${auth.uid}_${boardId}`;
+                const doGet = (token) => fetch(`${FIRESTORE_BASE}/boards/${encodeURIComponent(myDocId)}`, {
                     headers: { Authorization: `Bearer ${token}` }
                 });
                 let res = await doGet(auth.idToken);
@@ -4590,12 +4667,37 @@
                     res = await doGet(auth.idToken);
                 }
                 const localSnap = getCurrentBoardPayloadJson();
+                let doc = null;
+                let previousOwnerDocId = activeCollabCloudDocId && activeCollabCloudDocId !== myDocId ? activeCollabCloudDocId : null;
+
                 if (res.status === 404) {
-                    await saveBoardToFirestore(false);
+                    const existingByBoardId = await findFirestoreBoardByBoardId(boardId, auth);
+                    if (existingByBoardId && existingByBoardId.doc) {
+                        doc = existingByBoardId.doc;
+                        if (existingByBoardId.docId !== myDocId) {
+                            previousOwnerDocId = existingByBoardId.docId;
+                            activeCollabCloudDocId = existingByBoardId.docId;
+                        }
+                    } else {
+                        await saveBoardToFirestore(false);
+                        return;
+                    }
+                } else if (res.ok) {
+                    doc = await res.json();
+                } else {
                     return;
                 }
-                if (!res.ok) return;
-                const doc = await res.json();
+
+                if (isHostPromotion) {
+                    // Promoted host keeps live board in memory and assumes ownership under its own uid_boardId
+                    await saveBoardToFirestore(false);
+                    if (previousOwnerDocId) {
+                        await deleteFirestoreDocById(previousOwnerDocId, auth);
+                        if (activeCollabCloudDocId === previousOwnerDocId) activeCollabCloudDocId = null;
+                    }
+                    return;
+                }
+
                 const remoteSnap = doc && doc.fields && doc.fields.payload && doc.fields.payload.stringValue;
                 if (!remoteSnap) return;
                 // Check if local Base64 board matches remoteSnap when mapped through cached Supabase URLs
@@ -4625,6 +4727,11 @@
                 } else {
                     lastCloudSavedSnap.set(boardId, localSnap);
                     if (viewLocalCopyBtn) viewLocalCopyBtn.classList.add('hidden');
+                }
+                if (previousOwnerDocId) {
+                    await saveBoardToFirestore(false);
+                    await deleteFirestoreDocById(previousOwnerDocId, auth);
+                    if (activeCollabCloudDocId === previousOwnerDocId) activeCollabCloudDocId = null;
                 }
             } catch (e) {}
         }
@@ -5524,11 +5631,15 @@
                     const wasPublic = !!msg.wasPublic;
                     pendingPromotedCloudDocId = msg.cloudDocId || null;
                     pendingPromotedBoardName = msg.boardName || null;
+                    pendingPromotedBoardId = msg.boardId || null;
                     disconnectRoom(true);
                     activeCollabCloudDocId = pendingPromotedCloudDocId;
                     pendingPromotedCloudDocId = null;
                     activeCollabBoardName = pendingPromotedBoardName;
                     pendingPromotedBoardName = null;
+                    activeCollabBoardId = pendingPromotedBoardId;
+                    pendingPromotedBoardId = null;
+                    if (activeCollabBoardId && boardData) boardData.boardId = activeCollabBoardId;
                     if (nextRoom) {
                         roomInput.value = nextRoom;
                         if (publicCheck) publicCheck.checked = wasPublic;
@@ -5761,7 +5872,7 @@
                 if (yUndoManager) yUndoManager.clear();
                 setCollabStatus('online');
                 if (publicCheck && publicCheck.checked) publishPublicRoom();
-                if (!preserveLocalView) syncHostBoardWithFirestoreOnConnect();
+                syncHostBoardWithFirestoreOnConnect(preserveLocalView);
             });
             peer.on('connection', (conn) => {
                 setupDataConn(conn);
@@ -5829,15 +5940,14 @@
             }
             const nextRoomId = 'fnaf-' + Math.random().toString(36).slice(2, 7);
             const wasPublic = !!(publicCheck && publicCheck.checked);
-            const meta = getBoardsMeta();
-            const activeBoardId = meta.activeId || 'default';
+            const activeBoardId = getActiveBoardId();
             const cloudDocId = activeCollabCloudDocId || (fbAuthCache && fbAuthCache.uid ? `${fbAuthCache.uid}_${activeBoardId}` : null);
             const boardName = activeCollabBoardName || getActiveBoardName();
             const oldPublishedRoom = currentPublishedRoomId || (wasPublic && roomInput ? roomInput.value.trim().replace(/[^a-zA-Z0-9_-]/g, '-') : null);
             const bestConn = dataConns.get(bestPid);
             if (bestConn && isConnReady(bestConn)) {
                 try {
-                    bestConn.send({ type: 'promote-host', nextRoomId, wasPublic, cloudDocId, boardName });
+                    bestConn.send({ type: 'promote-host', nextRoomId, wasPublic, cloudDocId, boardName, boardId: activeBoardId });
                 } catch (e) {}
             }
             dataConns.forEach((c, pid) => {
@@ -5868,6 +5978,7 @@
             if (!preserveBoard) {
                 activeCollabCloudDocId = null;
                 activeCollabBoardName = null;
+                activeCollabBoardId = null;
             }
             const wasGuest = !isHost && !!peer;
             const wasHost = isHost && !!peer;
