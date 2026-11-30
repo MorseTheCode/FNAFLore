@@ -198,6 +198,7 @@
         body.view-only-mode .ui-overlay,
         body.view-only-mode #top-tools-bar,
         body.view-only-mode #bottom-actions-bar,
+        body.view-only-mode #public-boards-panel,
         body.view-only-mode #align-bar,
         body.view-only-mode #sidebar-navigator,
         body.view-only-mode .context-menu,
@@ -252,8 +253,29 @@
                 <input type="text" id="collab-name-input" class="bg-zinc-800 text-zinc-200 text-xs mono rounded px-1.5 py-1 border border-zinc-700 outline-none w-20" placeholder="Name" title="Your Display Name">
                 <button id="btn-collab-toggle" class="control-btn !w-auto !h-7 px-2 text-xs mono font-bold text-cyan-400 hover:text-cyan-300" title="Connect / Disconnect P2P Room">Connect</button>
                 <button id="btn-collab-copy" class="control-btn !w-auto !h-7 px-2 text-xs mono text-green-400 hover:text-green-300" title="Copy Room Invite Link">Invite</button>
+                <label class="inline-flex items-center gap-1 px-1.5 text-[11px] mono text-zinc-300 cursor-pointer select-none" title="Show this room in Public Boards list (Firebase)">
+                    <input type="checkbox" id="collab-public-check" class="accent-green-500 cursor-pointer">
+                    <span>Public</span>
+                </label>
+                <button id="btn-collab-password" class="control-btn !w-7 !h-7 text-xs" title="Set / Change Room Password (Local Only)">🔓</button>
                 <button id="btn-collab-peers" class="control-btn !w-auto !h-7 px-2 text-xs mono text-cyan-400 hover:text-cyan-300 hidden" title="Manage Connected Peers (Host)">Peers (0)</button>
             </div>
+        </div>
+    </div>
+
+    <!-- Top-Right Public Boards Panel -->
+    <div id="public-boards-panel" class="fixed top-4 right-4 z-[9000] w-64 bg-zinc-900/90 border border-zinc-700/80 rounded-lg backdrop-blur-md shadow-xl overflow-hidden">
+        <div class="px-3 py-2 border-b border-zinc-800 flex items-center justify-between bg-zinc-950/50">
+            <span class="text-[11px] mono font-bold text-green-400 tracking-wider">PUBLIC BOARDS</span>
+            <div class="flex items-center gap-1">
+                <button id="btn-refresh-public-boards" class="control-btn !w-6 !h-6 text-zinc-300 hover:text-green-400" title="Refresh Public Boards">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+                </button>
+                <button id="btn-toggle-public-panel" class="control-btn !w-6 !h-6 text-[10px] mono text-zinc-400 hover:text-white" title="Collapse / Expand">▾</button>
+            </div>
+        </div>
+        <div id="public-boards-body" class="max-h-56 overflow-y-auto p-2 space-y-1.5">
+            <div class="text-[11px] mono text-zinc-500 px-1 py-1">Click refresh to load boards.</div>
         </div>
     </div>
 
@@ -421,6 +443,42 @@
                 <div>
                     <div class="text-[10px] mono font-bold text-zinc-400 uppercase mb-2">Banned IPs / IDs</div>
                     <div id="collab-bans-list" class="space-y-1.5"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Host Password Modal -->
+    <div id="host-password-modal" style="display: none;" class="fixed inset-0 bg-black/75 z-[10000] flex items-center justify-center backdrop-blur-sm">
+        <div class="bg-zinc-900 border border-zinc-700 rounded-xl w-[360px] max-w-[92vw] flex flex-col shadow-2xl overflow-hidden">
+            <div class="p-4 border-b border-zinc-800 bg-zinc-950/60 flex justify-between items-center">
+                <h3 class="text-sm font-bold text-green-400 mono">ROOM PASSWORD</h3>
+                <button id="btn-close-host-pw" class="text-zinc-400 hover:text-white">✕</button>
+            </div>
+            <div class="p-4 space-y-3">
+                <p class="text-[11px] text-zinc-400">Stored locally in your browser only. Only your browser verifies joining peers.</p>
+                <input type="password" id="host-password-input" class="w-full bg-zinc-800 border border-zinc-700 rounded px-3 py-2 text-xs mono text-white outline-none focus:border-green-400" placeholder="Enter password (blank = unlocked)">
+                <div class="flex gap-2 justify-end">
+                    <button id="btn-clear-host-pw" class="px-3 py-1.5 rounded bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-xs mono text-red-400">Remove</button>
+                    <button id="btn-save-host-pw" class="px-3 py-1.5 rounded bg-green-700 hover:bg-green-600 text-xs mono font-bold text-white">Save</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Guest Join Password Modal -->
+    <div id="join-password-modal" style="display: none;" class="fixed inset-0 bg-black/75 z-[10000] flex items-center justify-center backdrop-blur-sm">
+        <div class="bg-zinc-900 border border-zinc-700 rounded-xl w-[360px] max-w-[92vw] flex flex-col shadow-2xl overflow-hidden">
+            <div class="p-4 border-b border-zinc-800 bg-zinc-950/60 flex justify-between items-center">
+                <h3 class="text-sm font-bold text-green-400 mono">ENTER ROOM PASSWORD</h3>
+                <button id="btn-close-join-pw" class="text-zinc-400 hover:text-white">✕</button>
+            </div>
+            <div class="p-4 space-y-3">
+                <p id="join-password-subtitle" class="text-xs text-zinc-300"></p>
+                <input type="password" id="join-password-input" class="w-full bg-zinc-800 border border-zinc-700 rounded px-3 py-2 text-xs mono text-white outline-none focus:border-green-400" placeholder="Password...">
+                <div class="flex gap-2 justify-end">
+                    <button id="btn-cancel-join-pw" class="px-3 py-1.5 rounded bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-xs mono text-zinc-300">Cancel</button>
+                    <button id="btn-submit-join-pw" class="px-3 py-1.5 rounded bg-green-700 hover:bg-green-600 text-xs mono font-bold text-white">Join</button>
                 </div>
             </div>
         </div>
@@ -3922,6 +3980,256 @@
         let pendingRemoteRender = false;
         let lastCursorSent = 0;
 
+        const FIREBASE_DB_URL = 'https://fnaf-theory-board-default-rtdb.firebaseio.com';
+        const FIREBASE_API_KEY = 'AIzaSyA_KWwBVjHiicBiDV7hdTL9g_p2GNxKTcI';
+        const FB_AUTH_KEY = 'theory_board_fb_auth_v1';
+        let fbAuthCache = null;
+        try {
+            const rawAuth = localStorage.getItem(FB_AUTH_KEY);
+            if (rawAuth) fbAuthCache = JSON.parse(rawAuth);
+        } catch (e) {}
+
+        async function ensureFirebaseAuth(forceRefresh = false) {
+            const now = Date.now();
+            if (!forceRefresh && fbAuthCache && fbAuthCache.idToken && fbAuthCache.uid && fbAuthCache.expiresAt && now < fbAuthCache.expiresAt - 60000) {
+                return fbAuthCache;
+            }
+            if (!forceRefresh && fbAuthCache && fbAuthCache.refreshToken) {
+                try {
+                    const res = await fetch(`https://securetoken.googleapis.com/v1/token?key=${FIREBASE_API_KEY}`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                        body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(fbAuthCache.refreshToken)}`
+                    });
+                    if (res.ok) {
+                        const data = await res.json();
+                        fbAuthCache = {
+                            idToken: data.id_token,
+                            refreshToken: data.refresh_token,
+                            uid: data.user_id,
+                            expiresAt: now + (parseInt(data.expires_in, 10) || 3600) * 1000
+                        };
+                        try { localStorage.setItem(FB_AUTH_KEY, JSON.stringify(fbAuthCache)); } catch (e) {}
+                        return fbAuthCache;
+                    }
+                } catch (e) {}
+            }
+            const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${FIREBASE_API_KEY}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ returnSecureToken: true })
+            });
+            if (!res.ok) throw new Error(`Auth HTTP ${res.status}`);
+            const data = await res.json();
+            fbAuthCache = {
+                idToken: data.idToken,
+                refreshToken: data.refreshToken,
+                uid: data.localId,
+                expiresAt: now + (parseInt(data.expiresIn, 10) || 3600) * 1000
+            };
+            try { localStorage.setItem(FB_AUTH_KEY, JSON.stringify(fbAuthCache)); } catch (e) {}
+            return fbAuthCache;
+        }
+
+        const publicCheck = document.getElementById('collab-public-check');
+        const hostPwBtn = document.getElementById('btn-collab-password');
+        const hostPwModal = document.getElementById('host-password-modal');
+        const hostPwInput = document.getElementById('host-password-input');
+        const joinPwModal = document.getElementById('join-password-modal');
+        const joinPwInput = document.getElementById('join-password-input');
+        const joinPwSubtitle = document.getElementById('join-password-subtitle');
+        const publicPanelBody = document.getElementById('public-boards-body');
+        const refreshPublicBtn = document.getElementById('btn-refresh-public-boards');
+        const togglePublicPanelBtn = document.getElementById('btn-toggle-public-panel');
+
+        let hostPassword = localStorage.getItem('theory_board_host_password') || '';
+        let pendingJoinRoomId = null;
+        let pendingJoinPassword = '';
+        let currentPublishedRoomId = null;
+
+        function updateHostPwButton() {
+            if (!hostPwBtn) return;
+            hostPwBtn.textContent = hostPassword ? '🔒' : '🔓';
+            hostPwBtn.title = hostPassword ? 'Password Active (Click to Change/Remove)' : 'Set Room Password (Local Only)';
+        }
+        updateHostPwButton();
+
+        async function publishPublicRoom() {
+            if (!isHost || !peer || !publicCheck || !publicCheck.checked) return;
+            const roomId = (roomInput.value || '').trim().replace(/[^a-zA-Z0-9_-]/g, '-');
+            if (!roomId) return;
+            try {
+                let auth = await ensureFirebaseAuth();
+                const sendPut = async (token, uid) => {
+                    const payload = {
+                        roomId,
+                        boardName: getActiveBoardName(),
+                        hostName: (nameInput.value || '').trim() || 'Anonymous',
+                        hasPassword: !!hostPassword,
+                        ownerUid: uid,
+                        updatedAt: Date.now()
+                    };
+                    return fetch(`${FIREBASE_DB_URL}/rooms/${encodeURIComponent(roomId)}.json?auth=${encodeURIComponent(token)}`, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                };
+                let res = await sendPut(auth.idToken, auth.uid);
+                if (res.status === 401) {
+                    auth = await ensureFirebaseAuth(true);
+                    res = await sendPut(auth.idToken, auth.uid);
+                }
+                if (res.status === 403) {
+                    if (publicCheck) publicCheck.checked = false;
+                    showAlert('That public Room ID is currently owned by another host. Try a different Room ID.');
+                    return;
+                }
+                if (res.ok) currentPublishedRoomId = roomId;
+            } catch (e) {
+                console.warn('[Firebase] Failed to publish room:', e);
+            }
+        }
+
+        function removePublicRoom(roomId = currentPublishedRoomId, useKeepalive = false) {
+            if (!roomId) return;
+            const target = roomId;
+            if (currentPublishedRoomId === target) currentPublishedRoomId = null;
+            const token = fbAuthCache && fbAuthCache.idToken ? `?auth=${encodeURIComponent(fbAuthCache.idToken)}` : '';
+            try {
+                fetch(`${FIREBASE_DB_URL}/rooms/${encodeURIComponent(target)}.json${token}`, {
+                    method: 'DELETE',
+                    keepalive: !!useKeepalive
+                }).catch(() => {});
+            } catch (e) {}
+        }
+
+        window.collabOnHostMetaChanged = () => {
+            if (isHost && peer && publicCheck && publicCheck.checked) {
+                publishPublicRoom();
+            }
+        };
+
+        async function fetchPublicBoards() {
+            if (!publicPanelBody) return;
+            publicPanelBody.innerHTML = '<div class="text-[11px] mono text-zinc-400 px-1 py-1">Loading boards...</div>';
+            try {
+                const res = await fetch(`${FIREBASE_DB_URL}/rooms.json`);
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const data = await res.json();
+                const now = Date.now();
+                const list = data ? Object.values(data).filter(r => r && r.roomId && (!r.updatedAt || now - r.updatedAt < 6 * 60 * 60 * 1000)) : [];
+                list.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+                if (list.length === 0) {
+                    publicPanelBody.innerHTML = '<div class="text-[11px] mono text-zinc-500 px-1 py-1">No public boards online.</div>';
+                    return;
+                }
+                publicPanelBody.innerHTML = '';
+                list.forEach(r => {
+                    const isSelf = isHost && peer && currentPublishedRoomId === r.roomId;
+                    const row = document.createElement('div');
+                    row.className = 'flex items-center justify-between gap-2 bg-zinc-800/70 border border-zinc-700/80 rounded px-2 py-1.5';
+                    row.innerHTML = `
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1 text-xs font-bold text-white mono truncate">
+                                ${r.hasPassword ? '<span title="Password Required">🔒</span>' : ''}
+                                <span class="truncate">${escapeHtml(r.boardName || r.roomId)}</span>
+                            </div>
+                            <div class="text-[10px] mono text-zinc-400 truncate">by ${escapeHtml(r.hostName || 'Anonymous')}</div>
+                        </div>
+                        <button class="join-public-btn shrink-0 px-2 py-1 rounded text-[10px] mono font-bold ${isSelf ? 'bg-zinc-700 text-zinc-400 cursor-default' : 'bg-green-800/80 hover:bg-green-700 text-green-200 border border-green-700'}" ${isSelf ? 'disabled' : ''}>${isSelf ? 'Host' : 'Join'}</button>
+                    `;
+                    if (!isSelf) {
+                        row.querySelector('.join-public-btn').addEventListener('click', () => {
+                            if (r.hasPassword) {
+                                openJoinPasswordModal(r.roomId, r.boardName || r.roomId);
+                            } else {
+                                pendingJoinPassword = '';
+                                connectRoom(r.roomId);
+                            }
+                        });
+                    }
+                    publicPanelBody.appendChild(row);
+                });
+            } catch (e) {
+                console.warn('[Firebase] Failed to fetch public boards:', e);
+                publicPanelBody.innerHTML = '<div class="text-[11px] mono text-red-400 px-1 py-1">Could not reach Firebase RTDB.</div>';
+            }
+        }
+
+        function openJoinPasswordModal(roomId, label, errorText = '') {
+            pendingJoinRoomId = roomId;
+            if (joinPwSubtitle) {
+                joinPwSubtitle.textContent = errorText
+                    ? `${errorText} Enter password for "${label}":`
+                    : `Enter password to join "${label}":`;
+            }
+            if (joinPwInput) joinPwInput.value = '';
+            if (joinPwModal) {
+                joinPwModal.style.display = 'flex';
+                setTimeout(() => joinPwInput && joinPwInput.focus(), 20);
+            }
+        }
+
+        if (refreshPublicBtn) refreshPublicBtn.addEventListener('click', fetchPublicBoards);
+        if (togglePublicPanelBtn && publicPanelBody) {
+            togglePublicPanelBtn.addEventListener('click', () => {
+                const hidden = publicPanelBody.classList.toggle('hidden');
+                togglePublicPanelBtn.textContent = hidden ? '▸' : '▾';
+            });
+        }
+        if (publicCheck) {
+            publicCheck.addEventListener('change', () => {
+                if (!peer) return;
+                if (!isHost) {
+                    publicCheck.checked = false;
+                    showAlert('Only the host can make a room public.');
+                    return;
+                }
+                if (publicCheck.checked) publishPublicRoom();
+                else removePublicRoom();
+            });
+        }
+        if (hostPwBtn && hostPwModal) {
+            hostPwBtn.addEventListener('click', () => {
+                if (window.collabIsGuest) {
+                    showAlert('Only the host can set a room password.');
+                    return;
+                }
+                hostPwInput.value = hostPassword;
+                hostPwModal.style.display = 'flex';
+                setTimeout(() => hostPwInput.focus(), 20);
+            });
+        }
+        document.getElementById('btn-close-host-pw')?.addEventListener('click', () => { hostPwModal.style.display = 'none'; });
+        document.getElementById('btn-save-host-pw')?.addEventListener('click', () => {
+            hostPassword = (hostPwInput.value || '').trim();
+            try { localStorage.setItem('theory_board_host_password', hostPassword); } catch (e) {}
+            updateHostPwButton();
+            hostPwModal.style.display = 'none';
+            window.collabOnHostMetaChanged();
+        });
+        document.getElementById('btn-clear-host-pw')?.addEventListener('click', () => {
+            hostPassword = '';
+            try { localStorage.removeItem('theory_board_host_password'); } catch (e) {}
+            updateHostPwButton();
+            hostPwModal.style.display = 'none';
+            window.collabOnHostMetaChanged();
+        });
+        const closeJoinPw = () => { pendingJoinRoomId = null; if (joinPwModal) joinPwModal.style.display = 'none'; };
+        document.getElementById('btn-close-join-pw')?.addEventListener('click', closeJoinPw);
+        document.getElementById('btn-cancel-join-pw')?.addEventListener('click', closeJoinPw);
+        document.getElementById('btn-submit-join-pw')?.addEventListener('click', () => {
+            if (!pendingJoinRoomId) return;
+            const rid = pendingJoinRoomId;
+            pendingJoinPassword = joinPwInput.value || '';
+            closeJoinPw();
+            connectRoom(rid);
+        });
+        joinPwInput?.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') document.getElementById('btn-submit-join-pw')?.click();
+        });
+
         function setCollabStatus(mode, peerCount = 1) {
             if (mode === 'offline') {
                 statusEl.textContent = '● OFFLINE';
@@ -4136,6 +4444,7 @@
                 const activeName = getActiveBoardName();
                 if (yMeta && yMeta.get('boardName') !== activeName) {
                     yMeta.set('boardName', activeName);
+                    if (window.collabOnHostMetaChanged) window.collabOnHostMetaChanged();
                 }
             }, 'local');
         };
@@ -4451,7 +4760,7 @@
                 }
                 if (isHost) {
                     if (!peerMeta.has(conn.peer)) {
-                        peerMeta.set(conn.peer, { name: 'Peer', clientId: '', ip: null, viewOnly: false });
+                        peerMeta.set(conn.peer, { name: 'Peer', clientId: '', ip: null, viewOnly: false, authenticated: !hostPassword });
                     }
                     detectConnRemoteIp(conn);
                 } else {
@@ -4459,13 +4768,17 @@
                         conn.send({
                             type: 'hello',
                             name: nameInput.value.trim() || 'Anonymous',
-                            clientId: myClientId
+                            clientId: myClientId,
+                            password: pendingJoinPassword || ''
                         });
                     } catch (e) {}
                 }
                 if (ydoc) {
                     if (isHost) {
-                        sendInitialSyncIfHost();
+                        const pm = peerMeta.get(conn.peer);
+                        if (!hostPassword || (pm && pm.authenticated)) {
+                            sendInitialSyncIfHost();
+                        }
                     } else {
                         try { conn.send({ type: 'yjs-req-sync' }); } catch (e) {}
                     }
@@ -4487,11 +4800,13 @@
                 } else if (msg.type === 'hello') {
                     if (isHost) {
                         const prevPm = peerMeta.get(conn.peer) || { ip: null, viewOnly: false };
+                        const pwOk = !hostPassword || (msg.password === hostPassword);
                         const pm = {
                             name: msg.name || 'Peer',
                             clientId: msg.clientId || '',
                             ip: prevPm.ip || null,
-                            viewOnly: !!prevPm.viewOnly
+                            viewOnly: !!prevPm.viewOnly,
+                            authenticated: pwOk
                         };
                         peerMeta.set(conn.peer, pm);
                         if (isBannedPeer(pm.ip, pm.clientId)) {
@@ -4499,8 +4814,18 @@
                             setTimeout(() => { try { conn.close(); } catch (e) {} }, 50);
                             return;
                         }
+                        if (!pwOk) {
+                            try { conn.send({ type: 'auth-failed', reason: 'Incorrect room password.' }); } catch (e) {}
+                            setTimeout(() => { try { conn.close(); } catch (e) {} }, 50);
+                            return;
+                        }
+                        sendInitialSyncIfHost();
                         if (peersModal && peersModal.style.display === 'flex') renderPeersModal();
                     }
+                } else if (msg.type === 'auth-failed') {
+                    const retryRoom = roomInput.value;
+                    disconnectRoom();
+                    openJoinPasswordModal(retryRoom, retryRoom, msg.reason || 'Incorrect password.');
                 } else if (msg.type === 'permission') {
                     setViewOnlyMode(!!msg.viewOnly);
                 } else if (msg.type === 'kicked' || msg.type === 'banned') {
@@ -4508,12 +4833,16 @@
                     disconnectRoom();
                     showAlert(reason);
                 } else if (msg.type === 'yjs-req-sync') {
+                    if (isHost) {
+                        const pm = peerMeta.get(conn.peer);
+                        if (hostPassword && (!pm || !pm.authenticated)) return;
+                    }
                     console.info('[Collab] received yjs-req-sync from', conn.peer);
                     sendInitialSyncIfHost();
                 } else if (msg.type === 'yjs-sync' || msg.type === 'yjs-update') {
                     if (isHost) {
                         const pm = peerMeta.get(conn.peer);
-                        if (pm && pm.viewOnly) return;
+                        if ((hostPassword && (!pm || !pm.authenticated)) || (pm && pm.viewOnly)) return;
                         if (msg.type === 'yjs-sync' || !sentInitialSync) return;
                     }
                     if (msg.b64) {
@@ -4524,7 +4853,7 @@
                 } else if (msg.type === 'yjs-chunk') {
                     if (isHost) {
                         const pm = peerMeta.get(conn.peer);
-                        if (pm && pm.viewOnly) return;
+                        if ((hostPassword && (!pm || !pm.authenticated)) || (pm && pm.viewOnly)) return;
                         if (msg.msgType === 'yjs-sync' || !sentInitialSync) return;
                     }
                     let entry = pendingChunks.get(msg.transferId);
@@ -4677,6 +5006,7 @@
                 window.collabSyncLocalToYjs();
                 if (yUndoManager) yUndoManager.clear();
                 setCollabStatus('online');
+                if (publicCheck && publicCheck.checked) publishPublicRoom();
             });
             peer.on('connection', (conn) => {
                 setupDataConn(conn);
@@ -4693,6 +5023,7 @@
 
         function disconnectRoom() {
             const wasGuest = !isHost && !!peer;
+            if (isHost) removePublicRoom();
             window.collabIsGuest = false;
             dataConns.forEach(c => { try { c.close(); } catch (e) {} });
             dataConns.clear();
@@ -4844,6 +5175,7 @@
         });
 
         const sendByeOnUnload = () => {
+            if (isHost) removePublicRoom(currentPublishedRoomId, true);
             if (!peer) return;
             dataConns.forEach((c) => {
                 if (isConnReady(c)) {
@@ -4878,11 +5210,12 @@
             });
         }, 15000);
 
-        if (urlRoom) {
-            window.addEventListener('load', () => {
+        window.addEventListener('load', () => {
+            fetchPublicBoards();
+            if (urlRoom) {
                 setTimeout(() => connectRoom(urlRoom), 100);
-            });
-        }
+            }
+        });
     </script>
 </body>
 </html>
