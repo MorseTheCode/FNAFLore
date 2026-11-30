@@ -4837,6 +4837,16 @@
                             authenticated: pwOk
                         };
                         peerMeta.set(conn.peer, pm);
+                        // Clean up any stale zombie connection from the same browser clientId
+                        if (pm.clientId) {
+                            Array.from(peerMeta.entries()).forEach(([oldPid, oldPm]) => {
+                                if (oldPid !== conn.peer && oldPm && oldPm.clientId === pm.clientId) {
+                                    const oldConn = dataConns.get(oldPid);
+                                    if (oldConn && oldConn._forceDisconnect) oldConn._forceDisconnect();
+                                    try { if (oldConn) oldConn.close(); } catch (e) {}
+                                }
+                            });
+                        }
                         if (isBannedPeer(pm.ip, pm.clientId)) {
                             try { conn.send({ type: 'banned', reason: 'You are banned from this room.' }); } catch (e) {}
                             setTimeout(() => { try { conn.close(); } catch (e) {} }, 50);
@@ -5093,7 +5103,12 @@
                 removePublicRoom(currentPublishedRoomId, false);
             }
             window.collabIsGuest = false;
-            dataConns.forEach(c => { try { c.close(); } catch (e) {} });
+            dataConns.forEach(c => {
+                if (isConnReady(c) && peer) {
+                    try { c.send({ type: 'bye', id: peer.id }); } catch (e) {}
+                }
+                try { c.close(); } catch (e) {}
+            });
             dataConns.clear();
             remotePeers.clear();
             peerMeta.clear();
