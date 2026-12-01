@@ -4972,6 +4972,7 @@
         let pendingJoinRoomId = null;
         let pendingJoinPassword = '';
         let currentPublishedRoomId = null;
+        let publicRoomOpSeq = 0;
 
         function updateHostPwButton() {
             if (!hostPwBtn) return;
@@ -4984,8 +4985,10 @@
             if (!isHost || !peer || !publicCheck || !publicCheck.checked) return;
             const roomId = (roomInput.value || '').trim().replace(/[^a-zA-Z0-9_-]/g, '-');
             if (!roomId) return;
+            const opSeq = ++publicRoomOpSeq;
             try {
                 let auth = await ensureFirebaseAuth();
+                if (opSeq !== publicRoomOpSeq || !isHost || !peer || !publicCheck || !publicCheck.checked) return;
                 const sendPut = async (token, uid) => {
                     const payload = {
                         roomId,
@@ -5005,6 +5008,7 @@
                 let res = await sendPut(auth.idToken, auth.uid);
                 if (res.status === 401) {
                     auth = await ensureFirebaseAuth(true);
+                    if (opSeq !== publicRoomOpSeq || !isHost || !peer || !publicCheck || !publicCheck.checked) return;
                     res = await sendPut(auth.idToken, auth.uid);
                 }
                 if (res.status === 403) {
@@ -5013,6 +5017,10 @@
                     return;
                 }
                 if (res.ok) {
+                    if (opSeq !== publicRoomOpSeq || !isHost || !peer || !publicCheck || !publicCheck.checked) {
+                        removePublicRoom(roomId, false);
+                        return;
+                    }
                     currentPublishedRoomId = roomId;
                     fetchPublicBoards();
                 }
@@ -5024,6 +5032,7 @@
         async function removePublicRoom(roomId = currentPublishedRoomId, useKeepalive = false) {
             const target = roomId || (isHost && roomInput ? roomInput.value.trim().replace(/[^a-zA-Z0-9_-]/g, '-') : null);
             if (!target) return;
+            publicRoomOpSeq++;
             if (currentPublishedRoomId === target) currentPublishedRoomId = null;
 
             if (useKeepalive) {
@@ -6175,12 +6184,16 @@
             }, 180);
         }
 
-        function stopHosting() {
+        async function stopHosting() {
             if (!isHost || !peer) {
                 disconnectRoom();
                 return;
             }
+            const roomToRemove = currentPublishedRoomId || (publicCheck && publicCheck.checked && roomInput ? roomInput.value.trim().replace(/[^a-zA-Z0-9_-]/g, '-') : null);
             broadcastMsg({ type: 'room-closed', reason: 'The host stopped hosting this room.' });
+            if (roomToRemove) {
+                await removePublicRoom(roomToRemove, false);
+            }
             setTimeout(() => {
                 disconnectRoom();
             }, 120);
@@ -6199,9 +6212,11 @@
                 lastDisconnectedHostRoom = roomInput.value.trim().replace(/[^a-zA-Z0-9_-]/g, '-');
                 lastDisconnectedAt = Date.now();
             }
-            if (isHost && (currentPublishedRoomId || (publicCheck && publicCheck.checked))) {
-                removePublicRoom(currentPublishedRoomId, false);
+            const roomToRemove = currentPublishedRoomId || (wasHost && publicCheck && publicCheck.checked && roomInput ? roomInput.value.trim().replace(/[^a-zA-Z0-9_-]/g, '-') : null);
+            if (wasHost && roomToRemove) {
+                removePublicRoom(roomToRemove, false);
             }
+            isHost = false;
             window.collabIsGuest = false;
             try {
                 const cleanUrl = new URL(window.location.href);
@@ -6422,6 +6437,11 @@
 
         window.addEventListener('load', () => {
             fetchPublicBoards();
+            setInterval(() => {
+                if (publicPanelBody && !publicPanelBody.classList.contains('hidden') && document.visibilityState === 'visible') {
+                    fetchPublicBoards();
+                }
+            }, 30000);
             if (urlRoom) {
                 const shouldRehost = wasRecentlyMyHostRoom(urlRoom);
                 setTimeout(() => connectRoom(urlRoom, false, false, shouldRehost), 100);
