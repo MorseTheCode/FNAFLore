@@ -106,7 +106,7 @@
 <body>
   <div class="crt-frame">
     <div class="header-bar">
-      <a href="index.html">RETURN_TO_HUB</a>
+      <a href="../index.html">RETURN_TO_HUB</a>
       <div class="header-title">PRINCESS QUEST ACT 1</div>
       <div class="header-controls">
         <button id="btnSound">SOUND: ON</button>
@@ -201,7 +201,7 @@ window.addEventListener('keydown', (e) => {
   if (state.screen === 'title' && (e.code === 'Enter' || e.code === 'Space')) {
     startGame();
   } else if ((state.screen === 'gameover' || state.screen === 'win') && e.code === 'Enter') {
-    if (state.screen === 'win' && GAME_CONFIG.next_href && GAME_CONFIG.next_href !== 'index.html') {
+    if (state.screen === 'win' && GAME_CONFIG.next_href && GAME_CONFIG.next_href !== 'index.html' && GAME_CONFIG.next_href !== '../index.html') {
       window.location.href = GAME_CONFIG.next_href;
     } else {
       resetGame();
