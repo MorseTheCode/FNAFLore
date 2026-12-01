@@ -819,8 +819,9 @@
         }
 
         function createNewBoard() {
-            if (window.collabIsGuest) { showAlert('Only the host can create a new room board.'); return; }
-            if (window.collabHasConnectedGuests && window.collabHasConnectedGuests()) {
+            if (window.collabIsGuest) {
+                if (window.collabDisconnectRoom) window.collabDisconnectRoom();
+            } else if (window.collabHasConnectedGuests && window.collabHasConnectedGuests()) {
                 if (!confirm('You are hosting a live room. Creating a new board will switch the live room to the new empty board (your current board stays saved). Continue?')) {
                     return;
                 }
@@ -5429,10 +5430,12 @@
                 syncMapDiff(yItems, boardData.items, lastLocalMaps.items);
                 syncMapDiff(yConns, boardData.connections, lastLocalMaps.connections);
                 syncMapDiff(yDraws, boardData.drawings, lastLocalMaps.drawings);
-                const activeName = getActiveBoardName();
-                if (yMeta && yMeta.get('boardName') !== activeName) {
-                    yMeta.set('boardName', activeName);
-                    if (window.collabOnHostMetaChanged) window.collabOnHostMetaChanged();
+                if (isHost && !window.collabIsGuest && yMeta) {
+                    const activeName = activeCollabBoardName || getActiveBoardName();
+                    if (yMeta.get('boardName') !== activeName) {
+                        yMeta.set('boardName', activeName);
+                        if (window.collabOnHostMetaChanged) window.collabOnHostMetaChanged();
+                    }
                 }
             }, 'local');
         };
@@ -5449,6 +5452,7 @@
             updateUndoRedoButtons();
         };
         window.collabHasConnectedGuests = () => isHost && dataConns.size > 0;
+        window.collabDisconnectRoom = () => disconnectRoom(false);
         window.collabCanUndo = () => (ydoc && yUndoManager) ? yUndoManager.canUndo() : null;
         window.collabCanRedo = () => (ydoc && yUndoManager) ? yUndoManager.canRedo() : null;
         window.collabUndo = () => {
