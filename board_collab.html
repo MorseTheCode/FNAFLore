@@ -33,6 +33,7 @@
             border-radius: 0.75rem;
             cursor: grab;
             user-select: none;
+            contain: layout style;
             box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.5);
         }
         .theory-node:active { cursor: grabbing; }
@@ -54,9 +55,6 @@
         }
         .theory-node.anim-move {
             transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), width 0.24s cubic-bezier(0.22, 1, 0.36, 1), height 0.24s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.2s ease;
-        }
-        body.dragging-mode .theory-node.anim-move {
-            transition: border-color 0.2s ease, box-shadow 0.2s ease;
         }
         
         .node-header { padding: 12px 16px; border-bottom: 1px solid #333; background: rgba(0, 0, 0, 0.2); border-top-left-radius: 0.75rem; border-top-right-radius: 0.75rem; pointer-events: none; }
@@ -99,7 +97,6 @@
         @keyframes scanline { 0% { top: -100px; } 100% { top: 100%; } }
 
         #canvas-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; transform-origin: 0 0; }
-        #canvas-container:active { cursor: grabbing; }
         #workspace { position: absolute; transform-origin: 0 0; width: 100%; height: 100%; will-change: transform; }
         
         #svg-layer {
@@ -156,7 +153,6 @@
         .image-caption:empty::before { content: 'Add caption...'; color: #52525b; }
         
         .iframe-overlay { display: none; position: absolute; inset: 0; z-index: 50; }
-        body.dragging-mode .iframe-overlay { display: block; }
         
         .small-node { width: 24px !important; height: 24px !important; min-height: 0; border-radius: 50%; padding: 0; justify-content: center; align-items: center; background: #1a1a1a; border: 2px solid #4ade80; }
         .small-node .node-header, .small-node .node-content { display: none; }
@@ -576,6 +572,7 @@
         <div id="remote-cursors-layer" class="pointer-events-none" style="position:absolute; inset:0; overflow:hidden; z-index:99999;"></div>
         <div id="selection-box"></div>
     </div>
+    <div id="pan-capture-overlay" style="display: none; position: fixed; inset: 0; z-index: 8500; cursor: grabbing;"></div>
     
     <div id="pencil-cursor"></div>
     <div id="eraser-cursor">
@@ -803,6 +800,7 @@
             const meta = getBoardsMeta();
             if (!meta.boards.some(b => b.id === boardId)) return;
             if (meta.activeId !== boardId) saveState();
+            if (window.collabClearPromotedSession) window.collabClearPromotedSession();
             meta.activeId = boardId;
             saveBoardsMeta(meta);
             historyStack = [];
@@ -830,6 +828,7 @@
             const name = prompt('New board name:', `Board ${meta.boards.length + 1}`);
             if (!name || !name.trim()) return;
             saveState();
+            if (window.collabClearPromotedSession) window.collabClearPromotedSession();
             const id = 'b_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
             meta.boards.push({ id, name: name.trim() });
             meta.activeId = id;
@@ -837,13 +836,14 @@
             historyStack = [];
             historyIndex = -1;
             clearSelection();
-            boardData = { items: [], connections: [], drawings: [] };
+            boardData = { boardId: id, localOnly: false, items: [], connections: [], drawings: [] };
             renderAll();
             updateSidebar();
             saveState();
             renderBoardSelector();
             resetView();
             if (window.collabClearUndoHistory) window.collabClearUndoHistory();
+            if (window.collabOnBoardChanged) window.collabOnBoardChanged();
         }
 
         function renameCurrentBoard() {
@@ -861,7 +861,7 @@
         }
 
         function deleteCurrentBoard() {
-            if (window.collabIsGuest) { showAlert('Only the host can delete boards while connected.'); return; }
+            if (window.collabIsGuest || window.collabIsPromotedSession) { showAlert('Switch to a local board or disconnect before deleting your local boards.'); return; }
             const meta = getBoardsMeta();
             if (meta.boards.length <= 1) {
                 showAlert('You must keep at least one board.');
@@ -896,6 +896,8 @@
             selectedLineIds: new Set(),
             draggedItemId: null,
             draggedFrameChildren: [],
+            draggedItemsList: [],
+            activeDraggedIdSet: null,
             startX: 0, startY: 0, nodeStartX: 0, nodeStartY: 0, mouseX: 0, mouseY: 0,
             contextTargetId: null, lineStartId: null,
             isConnectingFromMenu: false, menuConnectionStartId: null,
@@ -927,6 +929,31 @@
         const domItems = new Map();
         const domLines = new Map();
         const domHitboxes = new Map();
+        const domArrows = new Map();
+        const domLabels = new Map();
+        const panCaptureOverlay = document.getElementById('pan-capture-overlay');
+
+        function setDraggingMode(active, isPan = false) {
+            if (panCaptureOverlay) {
+                const wantPanOverlay = (active && isPan) ? 'block' : 'none';
+                if (panCaptureOverlay.style.display !== wantPanOverlay) {
+                    panCaptureOverlay.style.display = wantPanOverlay;
+                }
+            }
+            const overlays = nodesLayer ? nodesLayer.getElementsByClassName('iframe-overlay') : null;
+            if (overlays && overlays.length > 0) {
+                const disp = (active && !isPan) ? 'block' : 'none';
+                for (let i = 0; i < overlays.length; i++) {
+                    if (overlays[i].style.display !== disp) overlays[i].style.display = disp;
+                }
+            }
+            if (active && nodesLayer) {
+                const anims = nodesLayer.getElementsByClassName('anim-move');
+                for (let i = anims.length - 1; i >= 0; i--) {
+                    anims[i].classList.remove('anim-move');
+                }
+            }
+        }
 
         function escapeHtml(unsafe) {
             return (unsafe || '').toString()
@@ -964,6 +991,18 @@
             container.addEventListener('drop', handleDrop);
             
             document.addEventListener('paste', handlePaste);
+            document.addEventListener('focusout', (e) => {
+                if (e.target && e.target.classList && e.target.classList.contains('editable')) {
+                    if (liveTextSyncTimer) {
+                        clearTimeout(liveTextSyncTimer);
+                        liveTextSyncTimer = null;
+                        saveState();
+                    }
+                    setTimeout(() => {
+                        if (window.collabFlushPendingRemote) window.collabFlushPendingRemote();
+                    }, 0);
+                }
+            });
 
             document.querySelectorAll('.context-menu').forEach(menu => {
                 menu.addEventListener('mousedown', e => e.stopPropagation());
@@ -1250,12 +1289,15 @@
             isRestoringHistory = true;
             try {
                 const parsed = JSON.parse(snap);
+                const activeMeta = getBoardsMeta();
                 boardData = {
+                    boardId: parsed.boardId || boardData.boardId || activeMeta.activeId || 'default',
+                    localOnly: parsed.localOnly !== undefined ? !!parsed.localOnly : !!boardData.localOnly,
                     items: parsed.items || [],
                     connections: parsed.connections || [],
                     drawings: parsed.drawings || []
                 };
-                if (!window.collabIsGuest) {
+                if (!window.collabIsGuest && !window.collabIsPromotedSession) {
                     const key = getActiveBoardStorageKey();
                     const now = Date.now();
                     boardMemoryCache.set(key, { snap, updatedAt: now });
@@ -1265,6 +1307,7 @@
                 clearSelection();
                 renderAll(true);
                 updateSidebar();
+                updateCloudSaveButtonState();
                 updateUndoRedoButtons();
                 if (window.collabSyncLocalToYjs) window.collabSyncLocalToYjs();
             if (window.collabRefreshPublicRoom) window.collabRefreshPublicRoom();
@@ -1292,7 +1335,7 @@
             if (liveTextSyncTimer) clearTimeout(liveTextSyncTimer);
             liveTextSyncTimer = setTimeout(() => {
                 liveTextSyncTimer = null;
-                if (!window.collabIsGuest) {
+                if (!window.collabIsGuest && !window.collabIsPromotedSession) {
                     const key = getActiveBoardStorageKey();
                     const snap = JSON.stringify(boardData);
                     boardMemoryCache.set(key, { snap, updatedAt: Date.now() });
@@ -1311,13 +1354,13 @@
                 clearTimeout(liveTextSyncTimer);
                 liveTextSyncTimer = null;
             }
-            if (!window.collabIsGuest) {
+            if (!window.collabIsGuest && !window.collabIsPromotedSession) {
                 const activeMeta = getBoardsMeta();
                 boardData.boardId = boardData.boardId || activeMeta.activeId || 'default';
             }
             const snap = JSON.stringify(boardData);
             if (!isRestoringHistory) pushHistory(snap);
-            if (!window.collabIsGuest) {
+            if (!window.collabIsGuest && !window.collabIsPromotedSession) {
                 const key = getActiveBoardStorageKey();
                 const now = Date.now();
                 boardMemoryCache.set(key, { snap, updatedAt: now });
@@ -1386,18 +1429,21 @@
 
             // Check IndexedDB for a larger/newer copy (e.g., when localStorage hit 5MB quota)
             idbGetBoard(key).then(rec => {
-                if (!rec || !rec.snap || getActiveBoardStorageKey() !== key || window.collabIsGuest) return;
+                if (!rec || !rec.snap || getActiveBoardStorageKey() !== key || window.collabIsGuest || window.collabIsPromotedSession) return;
                 const currentMem = boardMemoryCache.get(key);
                 if (currentMem && currentMem.updatedAt > (rec.updatedAt || 0)) return;
                 if (rec.snap === JSON.stringify(boardData)) return;
                 try {
                     const parsed = JSON.parse(rec.snap);
+                    boardData.boardId = parsed.boardId || boardData.boardId || fallbackBoardId;
+                    boardData.localOnly = parsed.localOnly !== undefined ? !!parsed.localOnly : !!boardData.localOnly;
                     boardData.items = parsed.items || [];
                     boardData.connections = parsed.connections || [];
                     boardData.drawings = parsed.drawings || [];
                     boardMemoryCache.set(key, { snap: rec.snap, updatedAt: rec.updatedAt || Date.now() });
                     renderAll();
                     updateSidebar();
+                    updateCloudSaveButtonState();
                     historyStack = [rec.snap];
                     historyIndex = 0;
                     updateUndoRedoButtons();
@@ -1602,6 +1648,7 @@
             updateSidebar();
             saveState();
             resetView();
+            if (window.collabOnBoardChanged) window.collabOnBoardChanged();
         }
 
         let pendingImportData = null;
@@ -1683,7 +1730,16 @@
 
         function importBoard(e) {
             const file = e.target.files[0];
-            if (!file) return;
+            if (!file) { e.target.value = ''; return; }
+            if (window.collabIsGuest) {
+                if (window.collabDisconnectRoom) window.collabDisconnectRoom();
+            } else if (window.collabHasConnectedGuests && window.collabHasConnectedGuests()) {
+                if (!confirm('You are hosting a live room. Importing a board will switch the live room to the imported board (your current board stays saved). Continue?')) {
+                    e.target.value = '';
+                    return;
+                }
+            }
+            if (window.collabClearPromotedSession) window.collabClearPromotedSession();
             const reader = new FileReader();
             reader.onload = (event) => {
                 try {
@@ -1727,7 +1783,13 @@
             (boardData.items || []).forEach(it => {
                 if (it && it.storagePath && window.deleteSupabaseMedia) window.deleteSupabaseMedia(it.storagePath, true);
             });
-            boardData = { items: [], connections: [], drawings: [] };
+            boardData = {
+                boardId: boardData.boardId || (getBoardsMeta().activeId || 'default'),
+                localOnly: !!boardData.localOnly,
+                items: [],
+                connections: [],
+                drawings: []
+            };
             clearSelection(); renderAll(true); updateSidebar(); saveState();
         }
 
@@ -1756,7 +1818,7 @@
             nodesLayer.innerHTML = '';
             connectionsLayer.innerHTML = '';
             drawingsLayer.innerHTML = '';
-            domItems.clear(); domLines.clear(); domHitboxes.clear();
+            domItems.clear(); domLines.clear(); domHitboxes.clear(); domArrows.clear(); domLabels.clear();
 
             // Sort so frames are strictly always behind other objects, then layer by zIndex
             boardData.items.sort((a, b) => {
@@ -2250,7 +2312,7 @@
                     state.startX = e.clientX; state.startY = e.clientY;
                     state.dragStartWorld = screenToWorld(e.clientX, e.clientY);
                     state.nodeStartX = el.offsetWidth; state.nodeStartY = el.offsetHeight;
-                    document.body.classList.add('dragging-mode');
+                    setDraggingMode(true, false);
                 });
             }
 
@@ -2696,40 +2758,86 @@
             return { tStart, tEnd, endPt };
         }
 
-        function updateConnections() {
-            const paths = connectionsLayer.querySelectorAll('.connection-line');
-            paths.forEach(path => {
-                const connId = path.dataset.id;
-                const connData = boardData.connections.find(c => c.id === connId);
-                const sourceId = connData ? connData.source : null;
-                const targetId = connData ? connData.target : null;
-                
+        function updateConnectionHighlights() {
+            const connMap = new Map();
+            for (let i = 0; i < boardData.connections.length; i++) {
+                const c = boardData.connections[i];
+                if (c && c.id) connMap.set(c.id, c);
+            }
+            domLines.forEach((path, connId) => {
+                const connData = connMap.get(connId);
+                if (!connData) return;
+                const hl = state.selectedItemIds.has(connData.source) || state.selectedItemIds.has(connData.target) || state.selectedLineIds.has(connId);
+                path.classList.toggle('highlighted', hl);
+            });
+        }
+
+        function updateConnections(movedIdsSet = null) {
+            const itemMap = new Map();
+            for (let i = 0; i < boardData.items.length; i++) {
+                const it = boardData.items[i];
+                if (it && it.id) itemMap.set(it.id, it);
+            }
+            const connMap = new Map();
+            for (let i = 0; i < boardData.connections.length; i++) {
+                const c = boardData.connections[i];
+                if (c && c.id) connMap.set(c.id, c);
+            }
+
+            const getVisualNodePos = (el, nodeData) => {
+                if (el && el.classList.contains('anim-move')) {
+                    const tf = window.getComputedStyle(el).transform;
+                    if (tf && tf !== 'none') {
+                        const m = new DOMMatrixReadOnly(tf);
+                        return { x: m.m41, y: m.m42 };
+                    }
+                }
+                return { x: nodeData.x, y: nodeData.y };
+            };
+
+            // Phase 1: Batch DOM Layout Reads before any DOM Writes
+            const tasks = [];
+            domLines.forEach((path, connId) => {
+                const connData = connMap.get(connId);
+                if (!connData) return;
+                const sourceId = connData.source;
+                const targetId = connData.target;
+                if (movedIdsSet && !movedIdsSet.has(sourceId) && !movedIdsSet.has(targetId)) return;
+
                 const sourceEl = domItems.get(sourceId);
                 const targetEl = domItems.get(targetId);
                 const hitbox = domHitboxes.get(connId);
+                const sNode = itemMap.get(sourceId);
+                const tNode = itemMap.get(targetId);
+                if (!sourceEl || !targetEl || !hitbox || !sNode || !tNode) return;
 
-                if (!connData || !sourceEl || !targetEl || !hitbox) return;
-
-                const sNode = boardData.items.find(i => i.id === sourceId);
-                const tNode = boardData.items.find(i => i.id === targetId);
-                if (!sNode || !tNode) return;
-
-                const sW = sourceEl.offsetWidth;
-                const sH = sourceEl.offsetHeight;
-                const tW = targetEl.offsetWidth;
-                const tH = targetEl.offsetHeight;
-                const getVisualNodePos = (el, nodeData) => {
-                    if (el && el.classList.contains('anim-move')) {
-                        const tf = window.getComputedStyle(el).transform;
-                        if (tf && tf !== 'none') {
-                            const m = new DOMMatrixReadOnly(tf);
-                            return { x: m.m41, y: m.m42 };
-                        }
-                    }
-                    return { x: nodeData.x, y: nodeData.y };
-                };
+                const sW = (state.isDragging && sourceEl._dragW) || sourceEl.offsetWidth;
+                const sH = (state.isDragging && sourceEl._dragH) || sourceEl.offsetHeight;
+                const tW = (state.isDragging && targetEl._dragW) || targetEl.offsetWidth;
+                const tH = (state.isDragging && targetEl._dragH) || targetEl.offsetHeight;
                 const sPos = getVisualNodePos(sourceEl, sNode);
                 const tPos = getVisualNodePos(targetEl, tNode);
+                tasks.push({ connId, path, hitbox, connData, sourceId, targetId, sW, sH, tW, tH, sPos, tPos });
+            });
+
+            let tempTask = null;
+            let tempLine = tempLayer.querySelector('#temp-line');
+            if (state.isDrawingLine || state.isConnectingFromMenu) {
+                const startId = state.isConnectingFromMenu ? state.menuConnectionStartId : state.lineStartId;
+                const sourceEl = domItems.get(startId);
+                const sNode = itemMap.get(startId);
+                if (sNode && sourceEl) {
+                    tempTask = {
+                        sNode,
+                        sW: (state.isDragging && sourceEl._dragW) || sourceEl.offsetWidth,
+                        sH: (state.isDragging && sourceEl._dragH) || sourceEl.offsetHeight
+                    };
+                }
+            }
+
+            // Phase 2: Batch Geometry Computation & DOM Writes
+            for (let i = 0; i < tasks.length; i++) {
+                const { connId, path, hitbox, connData, sourceId, targetId, sW, sH, tW, tH, sPos, tPos } = tasks[i];
                 const x1 = sPos.x + sW / 2 + 10000;
                 const y1 = sPos.y + sH / 2 + 10000;
                 const x2 = tPos.x + tW / 2 + 10000;
@@ -2743,25 +2851,26 @@
 
                 const thickness = connData.thickness || 2;
                 const color = connData.color || '#4ade80';
-                
+
                 path.setAttribute('stroke', color);
                 path.setAttribute('stroke-width', thickness);
-                
+
                 if (connData.type === 'dotted') {
                     path.setAttribute('stroke-dasharray', `${thickness * 2} ${thickness}`);
                 } else {
                     path.setAttribute('stroke-dasharray', 'none');
                 }
 
-                let arrow = connectionsLayer.querySelector(`.arrow-${connId}`);
+                let arrow = domArrows.get(connId);
                 if (connData.type === 'arrow') {
                     if (!arrow) {
                         arrow = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
                         arrow.classList.add(`arrow-${connId}`, 'pointer-events-none');
                         connectionsLayer.appendChild(arrow);
+                        domArrows.set(connId, arrow);
                     }
                     arrow.setAttribute('fill', color);
-                    
+
                     const size = parseInt(thickness) * 3 + 6;
                     const { tStart, tEnd, endPt } = findBezierBorderTs(x1, y1, cx1, cy1, cx2, cy2, x2, y2, sW, sH, tW, tH);
                     const arrowX = endPt.x;
@@ -2769,12 +2878,12 @@
                     const len = Math.sqrt(endPt.dx * endPt.dx + endPt.dy * endPt.dy) || 1;
                     const tDirX = endPt.dx / len;
                     const tDirY = endPt.dy / len;
-                    
+
                     const backX = arrowX - tDirX * size;
                     const backY = arrowY - tDirY * size;
                     const perpX = -tDirY * size * 0.6;
                     const perpY = tDirX * size * 0.6;
-                    
+
                     const pts = `${arrowX},${arrowY} ${backX + perpX},${backY + perpY} ${backX - perpX},${backY - perpY}`;
                     arrow.setAttribute('points', pts);
 
@@ -2787,7 +2896,7 @@
                     hitbox.setAttribute('d', d);
 
                 } else if (connData.type === 'orthogonal') {
-                    if (arrow) arrow.remove();
+                    if (arrow) { arrow.remove(); domArrows.delete(connId); }
                     const canHoriz = Math.abs(x2 - x1) >= (sW + tW) / 2 + 4;
                     const canVert = Math.abs(y2 - y1) >= (sH + tH) / 2 + 4;
                     let d;
@@ -2810,15 +2919,15 @@
                     hitbox.setAttribute('d', d);
 
                 } else {
-                    if (arrow) arrow.remove();
+                    if (arrow) { arrow.remove(); domArrows.delete(connId); }
                     const { tStart, tEnd } = findBezierBorderTs(x1, y1, cx1, cy1, cx2, cy2, x2, y2, sW, sH, tW, tH);
                     const [q0x, q0y, q1x, q1y, q2x, q2y, q3x, q3y] = sliceCubicBezier(x1, y1, cx1, cy1, cx2, cy2, x2, y2, tStart, tEnd);
                     const d = `M ${q0x} ${q0y} C ${q1x} ${q1y}, ${q2x} ${q2y}, ${q3x} ${q3y}`;
                     path.setAttribute('d', d);
                     hitbox.setAttribute('d', d);
                 }
-                
-                let label = connectionsLayer.querySelector(`.label-${connId}`);
+
+                let label = domLabels.get(connId);
                 if (connData.label) {
                     if (!label) {
                         label = document.createElementNS("http://www.w3.org/2000/svg", "text");
@@ -2831,22 +2940,20 @@
                         label.setAttribute('stroke', '#0a0a0a');
                         label.setAttribute('stroke-width', '3');
                         connectionsLayer.appendChild(label);
+                        domLabels.set(connId, label);
                     }
                     label.textContent = connData.label;
                     label.setAttribute('x', cpX1);
                     label.setAttribute('y', y1 + (y2 - y1) / 2 - 8);
                 } else if (label) {
                     label.remove();
+                    domLabels.delete(connId);
                 }
 
-                if (state.selectedItemIds.has(sourceId) || state.selectedItemIds.has(targetId) || state.selectedLineIds.has(connId)) {
-                    path.classList.add('highlighted');
-                } else {
-                    path.classList.remove('highlighted');
-                }
-            });
+                const hl = state.selectedItemIds.has(sourceId) || state.selectedItemIds.has(targetId) || state.selectedLineIds.has(connId);
+                path.classList.toggle('highlighted', hl);
+            }
 
-            let tempLine = tempLayer.querySelector('#temp-line');
             if (state.isDrawingLine || state.isConnectingFromMenu) {
                 if (!tempLine) {
                     tempLine = document.createElementNS("http://www.w3.org/2000/svg", "path");
@@ -2854,12 +2961,8 @@
                     tempLine.className.baseVal = "temp-connection";
                     tempLayer.appendChild(tempLine);
                 }
-                const startId = state.isConnectingFromMenu ? state.menuConnectionStartId : state.lineStartId;
-                const sourceEl = domItems.get(startId);
-                const sNode = boardData.items.find(i => i.id === startId);
-                if (sNode && sourceEl) {
-                    const sW = sourceEl.offsetWidth;
-                    const sH = sourceEl.offsetHeight;
+                if (tempTask) {
+                    const { sNode, sW, sH } = tempTask;
                     const x1 = sNode.x + sW / 2 + 10000;
                     const y1 = sNode.y + sH / 2 + 10000;
                     const x2 = state.mouseX + 10000;
@@ -2950,12 +3053,13 @@
             }
 
             if (!e.target.closest('.theory-node') && !e.target.closest('.connector-hitbox') && !e.shiftKey && !e.ctrlKey) {
-                clearSelection();
+                if (state.selectedItemIds.size > 0 || state.selectedLineIds.size > 0) clearSelection();
             }
 
             if (!e.target.closest('.editable')) {
-                window.getSelection().removeAllRanges();
-                if (document.activeElement) document.activeElement.blur();
+                const sel = window.getSelection();
+                if (sel && sel.rangeCount > 0 && !sel.isCollapsed) sel.removeAllRanges();
+                if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
             }
 
             if (e.target.closest('.editable') && !e.ctrlKey && !window.collabViewOnly) return;
@@ -2969,8 +3073,7 @@
                 state.startY = e.clientY - state.panY;
                 state.lastClientX = e.clientX;
                 state.lastClientY = e.clientY;
-                container.style.cursor = 'grabbing';
-                document.body.classList.add('dragging-mode');
+                setDraggingMode(true, true);
             } 
             else if (state.cursorMode === 'select') {
                 if (!e.ctrlKey) clearSelection();
@@ -2981,7 +3084,7 @@
                 selectionBox.style.left = `${e.clientX - containerRect.left}px`;
                 selectionBox.style.top = `${e.clientY - containerRect.top}px`;
                 selectionBox.style.width = '0px'; selectionBox.style.height = '0px';
-                document.body.classList.add('dragging-mode');
+                setDraggingMode(true, false);
             }
             else if (state.cursorMode === 'draw') {
                 state.isFreehand = true;
@@ -3074,9 +3177,11 @@
                 const startW = state.dragStartWorld || screenToWorld(state.startX, state.startY);
                 const dx = worldPos.x - startW.x;
                 const dy = worldPos.y - startW.y;
-                
-                state.selectedItemIds.forEach(id => {
-                    const item = boardData.items.find(i => i.id === id);
+
+                const list = state.draggedItemsList || [];
+                for (let i = 0; i < list.length; i++) {
+                    const entry = list[i];
+                    const item = entry.item;
                     if (item && !item.locked) {
                         let newX = item._startX + dx; let newY = item._startY + dy;
                         if (state.snapToGrid) {
@@ -3084,34 +3189,19 @@
                             newY = Math.round(newY / GRID_SIZE) * GRID_SIZE;
                         }
                         item.x = newX; item.y = newY;
-                        domItems.get(id).style.transform = `translate(${item.x}px, ${item.y}px)`;
+                        if (entry.el) entry.el.style.transform = `translate(${item.x}px, ${item.y}px)`;
                     }
-                });
-
-                if (state.draggedFrameChildren && state.draggedFrameChildren.length > 0) {
-                    state.draggedFrameChildren.forEach(cid => {
-                        const child = boardData.items.find(i => i.id === cid);
-                        if (child && !child.locked && !state.selectedItemIds.has(cid)) {
-                            let newX = child._startX + dx; let newY = child._startY + dy;
-                            if (state.snapToGrid) {
-                                newX = Math.round(newX / GRID_SIZE) * GRID_SIZE;
-                                newY = Math.round(newY / GRID_SIZE) * GRID_SIZE;
-                            }
-                            child.x = newX; child.y = newY;
-                            domItems.get(cid).style.transform = `translate(${child.x}px, ${child.y}px)`;
-                        }
-                    });
                 }
-                
-                updateConnections();
-                updateMinimap();
+
+                updateConnections(state.activeDraggedIdSet);
+                scheduleMinimapUpdate();
             }
             else if (state.isResizing) {
                 const startW = state.dragStartWorld || screenToWorld(state.startX, state.startY);
                 const dx = worldPos.x - startW.x;
                 const dy = worldPos.y - startW.y;
                 const item = boardData.items.find(i => i.id === state.contextTargetId);
-                const el = domItems.get(item.id);
+                const el = item ? domItems.get(item.id) : null;
                 
                 if (item && el && !item.locked) {
                     item.width = Math.max(150, state.nodeStartX + dx);
@@ -3123,8 +3213,8 @@
                             renderTimelineSVG(el.querySelector('.timeline-svg'), item);
                         }
                     }
-                    updateConnections();
-                    updateMinimap();
+                    updateConnections(new Set([item.id]));
+                    scheduleMinimapUpdate();
                 }
             }
             else if (state.isDrawingLine || state.isConnectingFromMenu) { updateConnections(); }
@@ -3180,14 +3270,17 @@
                 tempLayer.innerHTML = '';
             }
 
-            document.body.classList.remove('dragging-mode');
+            setDraggingMode(false);
             state.isPanning = false; state.isDragging = false; state.isResizing = false;
             state.isDrawingLine = false; state.isSelecting = false; state.isErasing = false; state.isFreehand = false;
             state.isMovingTimelineEvent = false; state.isResizingTimelineEvent = false;
             state.draggedFrameChildren = [];
+            state.draggedItemsList = [];
+            state.activeDraggedIdSet = null;
             
             if (!state.isConnectingFromMenu) {
-                container.style.cursor = state.cursorMode === 'move' ? 'grab' : (state.cursorMode === 'select' ? 'crosshair' : 'none');
+                const desiredCursor = state.cursorMode === 'move' ? 'grab' : (state.cursorMode === 'select' ? 'crosshair' : 'none');
+                if (container.style.cursor !== desiredCursor) container.style.cursor = desiredCursor;
             }
             if (wasMutatingDrag && window.collabFlushPendingRemote) {
                 window.collabFlushPendingRemote();
@@ -3206,38 +3299,58 @@
 
             if (e.shiftKey) {
                 state.isDrawingLine = true; state.lineStartId = id;
-                document.body.classList.add('dragging-mode'); return;
+                setDraggingMode(true, false); return;
             }
             
             if (!state.selectedItemIds.has(id)) {
-                if (!e.ctrlKey) clearSelection();
                 handleSelect(id, 'item', e.ctrlKey);
             }
             
             state.isDragging = true; state.startX = e.clientX; state.startY = e.clientY;
             state.dragStartWorld = screenToWorld(e.clientX, e.clientY);
-            document.body.classList.add('dragging-mode');
+            setDraggingMode(true, false);
             
             state.draggedFrameChildren = [];
-            
+            state.draggedItemsList = [];
+            state.activeDraggedIdSet = new Set();
+
+            const itemMap = new Map();
+            for (let i = 0; i < boardData.items.length; i++) {
+                const it = boardData.items[i];
+                if (it && it.id) itemMap.set(it.id, it);
+            }
+
+            const registerDraggedItem = (item) => {
+                if (!item || item.locked || state.activeDraggedIdSet.has(item.id)) return;
+                state.activeDraggedIdSet.add(item.id);
+                item._startX = item.x;
+                item._startY = item.y;
+                const el = domItems.get(item.id);
+                if (el) {
+                    el._dragW = el.offsetWidth;
+                    el._dragH = el.offsetHeight;
+                }
+                state.draggedItemsList.push({ item, el });
+            };
+
             state.selectedItemIds.forEach(selId => {
-                const item = boardData.items.find(i => i.id === selId);
-                if (item && !item.locked) { 
-                    item._startX = item.x; item._startY = item.y; 
-                    
+                const item = itemMap.get(selId);
+                if (item && !item.locked) {
+                    registerDraggedItem(item);
                     if (item.type === 'frame') {
-                        boardData.items.forEach(child => {
-                            if (child.id !== item.id && !child.locked) {
-                                if (child.x >= item.x && child.y >= item.y && 
-                                    child.x + (child.width||200) <= item.x + (item.width||350) && 
-                                    child.y + (child.height||200) <= item.y + (item.height||250)) {
+                        for (let i = 0; i < boardData.items.length; i++) {
+                            const child = boardData.items[i];
+                            if (child && child.id !== item.id && !child.locked) {
+                                if (child.x >= item.x && child.y >= item.y &&
+                                    child.x + (child.width || 200) <= item.x + (item.width || 350) &&
+                                    child.y + (child.height || 200) <= item.y + (item.height || 250)) {
                                     if (!state.draggedFrameChildren.includes(child.id)) {
                                         state.draggedFrameChildren.push(child.id);
-                                        child._startX = child.x; child._startY = child.y;
                                     }
+                                    registerDraggedItem(child);
                                 }
                             }
-                        });
+                        }
                     }
                 }
             });
@@ -3252,7 +3365,7 @@
                 if (state.selectedLineIds.has(id) && multi) state.selectedLineIds.delete(id);
                 else state.selectedLineIds.add(id);
             }
-            updateSelectionVisuals(); updateConnections();
+            updateSelectionVisuals(); updateConnectionHighlights();
         }
 
         function applySelectionBox(multi) {
@@ -3265,12 +3378,22 @@
                     state.selectedItemIds.add(id);
                 }
             });
-            updateSelectionVisuals(); updateConnections();
+            updateSelectionVisuals(); updateConnectionHighlights();
         }
 
         function clearSelection() {
+            if (state.selectedItemIds.size === 0 && state.selectedLineIds.size === 0) return;
+            state.selectedItemIds.forEach(id => {
+                const el = domItems.get(id);
+                if (el) el.classList.remove('multi-selected');
+            });
             state.selectedItemIds.clear(); state.selectedLineIds.clear();
-            updateSelectionVisuals(); updateConnections();
+            const alignBar = document.getElementById('align-bar');
+            if (alignBar && !alignBar.classList.contains('hidden')) {
+                alignBar.classList.add('hidden');
+                alignBar.classList.remove('flex');
+            }
+            updateConnectionHighlights();
         }
 
         function updateSelectionVisuals() {
@@ -3372,7 +3495,9 @@
         }
 
         function hideMenus() {
-            boardMenu.style.display = 'none'; itemMenu.style.display = 'none'; lineMenu.style.display = 'none';
+            if (boardMenu.style.display && boardMenu.style.display !== 'none') boardMenu.style.display = 'none';
+            if (itemMenu.style.display && itemMenu.style.display !== 'none') itemMenu.style.display = 'none';
+            if (lineMenu.style.display && lineMenu.style.display !== 'none') lineMenu.style.display = 'none';
         }
 
         let archiveEntriesCache = null;
@@ -3934,7 +4059,7 @@
                         }
                     });
                 }
-                updateConnections();
+                updateConnections(state.activeDraggedIdSet);
                 updateTransform();
             }
         }
@@ -4191,6 +4316,9 @@
         nameInput.addEventListener('input', () => {
             localStorage.setItem('theory_board_peer_name', nameInput.value);
         });
+        nameInput.addEventListener('change', () => {
+            if (window.collabOnHostMetaChanged) window.collabOnHostMetaChanged();
+        });
 
         const urlParams = new URLSearchParams(window.location.search);
         const urlRoom = urlParams.get('room');
@@ -4236,6 +4364,8 @@
         let peer = null;
         let isHost = false;
         window.collabIsConnected = false;
+        window.collabIsPromotedSession = false;
+        window.collabClearPromotedSession = () => { window.collabIsPromotedSession = false; };
         let dataConns = new Map(); // peerId -> DataConnection
         let remotePeers = new Map(); // peerId -> { name, color, x, y }
         let peerMeta = new Map(); // peerId -> { name, clientId, ip, viewOnly }
@@ -4433,9 +4563,32 @@
             return { url: publicUrl, storagePath: objectPath };
         };
 
+        function isStoragePathReferencedLocally(storagePath, excludeBoardKey = null) {
+            if (!storagePath) return false;
+            if ((boardData.items || []).some(it => it && it.storagePath === storagePath)) return true;
+            try {
+                const meta = getBoardsMeta();
+                for (const b of (meta.boards || [])) {
+                    const bKey = getBoardStorageKey(b.id);
+                    if (excludeBoardKey && bKey === excludeBoardKey) continue;
+                    const raw = localStorage.getItem(bKey);
+                    if (raw && raw.includes(storagePath)) return true;
+                }
+            } catch (e) {}
+            return false;
+        }
+
         window.deleteSupabaseMedia = async function(storagePath, force = false) {
             if (!storagePath) return;
-            if (!force && (boardData.items || []).some(it => it && it.storagePath === storagePath)) return;
+            const activeKey = force ? getActiveBoardStorageKey() : null;
+            if (!force) {
+                if (isStoragePathReferencedLocally(storagePath)) return;
+                // Grace period so Undo (Ctrl+Z) keeps media intact
+                await new Promise(r => setTimeout(r, 30000));
+                if (isStoragePathReferencedLocally(storagePath)) return;
+            } else {
+                if (isStoragePathReferencedLocally(storagePath, activeKey)) return;
+            }
             try {
                 let auth = await ensureSupabaseAuth();
                 if (!storagePath.startsWith(auth.uid + '/')) return;
@@ -4653,6 +4806,14 @@
         const cloudConflictModal = document.getElementById('cloud-conflict-modal');
         const cloudPreviewBar = document.getElementById('cloud-preview-bar');
         const viewLocalCopyBtn = document.getElementById('btn-view-local-copy');
+
+        function clearPendingCloudConflict() {
+            pendingConflictLocalSnap = null;
+            pendingConflictRemoteSnap = null;
+            if (cloudConflictModal) cloudConflictModal.style.display = 'none';
+            if (cloudPreviewBar) cloudPreviewBar.classList.add('hidden');
+            if (viewLocalCopyBtn) viewLocalCopyBtn.classList.add('hidden');
+        }
 
         if (viewLocalCopyBtn) {
             viewLocalCopyBtn.addEventListener('click', () => {
@@ -5145,10 +5306,12 @@
             if (isHost && peer && publicCheck && publicCheck.checked) publishPublicRoom();
         };
         window.collabOnBoardChanged = function() {
+            clearPendingCloudConflict();
             if (!peer && !window.collabIsGuest) {
                 loadRoomPrefForActiveBoard(true);
-            } else if (isHost && peer && publicCheck && publicCheck.checked) {
-                publishPublicRoom();
+            } else if (isHost && peer) {
+                if (publicCheck && publicCheck.checked) publishPublicRoom();
+                syncHostBoardWithFirestoreOnConnect(false);
             }
         };
 
@@ -5501,9 +5664,25 @@
                 boardData.connections = Array.from(yConns.values()).map(v => JSON.parse(JSON.stringify(v)));
                 boardData.drawings = Array.from(yDraws.values()).map(v => JSON.parse(JSON.stringify(v)));
                 refreshLastLocalMaps();
+
+                // Prune any selection IDs that were deleted remotely
+                if (state.selectedItemIds.size > 0) {
+                    const liveItemIds = new Set(boardData.items.map(i => i.id));
+                    state.selectedItemIds.forEach(id => {
+                        if (!liveItemIds.has(id)) state.selectedItemIds.delete(id);
+                    });
+                }
+                if (state.selectedLineIds.size > 0) {
+                    const liveLineIds = new Set(boardData.connections.map(c => c.id));
+                    state.selectedLineIds.forEach(id => {
+                        if (!liveLineIds.has(id)) state.selectedLineIds.delete(id);
+                    });
+                }
+                updateSelectionVisuals();
+
                 const remoteName = yMeta ? yMeta.get('boardName') : null;
                 if (remoteName && typeof remoteName === 'string') {
-                    if (isHost) {
+                    if (isHost && !window.collabIsPromotedSession) {
                         const meta = getBoardsMeta();
                         const curr = meta.boards.find(b => b.id === meta.activeId);
                         if (curr && curr.name !== remoteName) {
@@ -5518,7 +5697,7 @@
                         }
                     }
                 }
-                if (isHost) {
+                if (isHost && !window.collabIsPromotedSession) {
                     const key = getActiveBoardStorageKey();
                     const snap = JSON.stringify(boardData);
                     const now = Date.now();
@@ -5859,6 +6038,22 @@
                     activeCollabBoardId = pendingPromotedBoardId;
                     pendingPromotedBoardId = null;
                     if (activeCollabBoardId && boardData) boardData.boardId = activeCollabBoardId;
+                    const meta = getBoardsMeta();
+                    const matchingLocal = activeCollabBoardId ? meta.boards.find(b => b.id === activeCollabBoardId) : null;
+                    if (matchingLocal) {
+                        window.collabIsPromotedSession = false;
+                        if (meta.activeId !== matchingLocal.id) {
+                            meta.activeId = matchingLocal.id;
+                            saveBoardsMeta(meta);
+                            renderBoardSelector();
+                        }
+                    } else {
+                        window.collabIsPromotedSession = true;
+                        const sel = document.getElementById('board-selector');
+                        if (sel && sel.selectedOptions && sel.selectedOptions[0] && activeCollabBoardName) {
+                            sel.selectedOptions[0].textContent = activeCollabBoardName;
+                        }
+                    }
                     if (nextRoom) {
                         roomInput.value = nextRoom;
                         if (publicCheck) publicCheck.checked = wasPublic;
@@ -6064,6 +6259,12 @@
                 peer.on('error', (err) => {
                     if (connectTimer) { clearTimeout(connectTimer); connectTimer = null; }
                     console.warn('PeerJS guest error:', err);
+                    if (err && err.type === 'peer-unavailable' && preserveLocalView && retryCount < 4) {
+                        setTimeout(() => {
+                            if (!isHost) connectRoom(cleanRoom, true, true, false, retryCount + 1);
+                        }, 1200);
+                        return;
+                    }
                     if (err && (err.type === 'peer-unavailable' || err.type === 'network' || err.type === 'server-error')) {
                         disconnectRoom();
                         fetchPublicBoards();
@@ -6200,11 +6401,14 @@
         }
 
         function disconnectRoom(preserveBoard = false) {
+            const wasPromoted = !!window.collabIsPromotedSession;
             if (!preserveBoard) {
                 activeCollabCloudDocId = null;
                 activeCollabBoardName = null;
                 activeCollabBoardId = null;
                 cloudOwnershipBlockedBoardId = null;
+                window.collabIsPromotedSession = false;
+                clearPendingCloudConflict();
             }
             const wasGuest = !isHost && !!peer;
             const wasHost = isHost && !!peer;
@@ -6259,7 +6463,7 @@
             updateUndoRedoButtons();
             if (cursorsLayer) cursorsLayer.innerHTML = '';
             setCollabStatus('offline');
-            if (wasGuest && !preserveBoard) {
+            if ((wasGuest || wasPromoted) && !preserveBoard) {
                 boardData = { items: [], connections: [], drawings: [] };
                 loadState();
                 loadRoomPrefForActiveBoard(true);
@@ -6442,6 +6646,11 @@
                     fetchPublicBoards();
                 }
             }, 30000);
+            setInterval(() => {
+                if (isHost && peer && publicCheck && publicCheck.checked) {
+                    publishPublicRoom();
+                }
+            }, 15 * 60 * 1000);
             if (urlRoom) {
                 const shouldRehost = wasRecentlyMyHostRoom(urlRoom);
                 setTimeout(() => connectRoom(urlRoom, false, false, shouldRehost), 100);
