@@ -37,7 +37,8 @@
             box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.5);
         }
         .theory-node:active { cursor: grabbing; }
-        .theory-node:not(.frame-node).selected, .theory-node:not(.frame-node):hover { border-color: #4ade80; box-shadow: 0 0 15px rgba(74, 222, 128, 0.15); z-index: 100 !important; }
+        .theory-node:not(.frame-node):hover { border-color: #4ade80; box-shadow: 0 0 15px rgba(74, 222, 128, 0.15); }
+        .theory-node:not(.frame-node).selected { border-color: #4ade80; box-shadow: 0 0 15px rgba(74, 222, 128, 0.15); z-index: 100 !important; }
         @keyframes nodePopIn {
             0% { opacity: 0; scale: 0.86; }
             100% { opacity: 1; scale: 1; }
@@ -92,16 +93,16 @@
         .scanline {
             width: 100%; height: 100px; z-index: 9999; position: fixed; left: 0; top: 0; pointer-events: none;
             background: linear-gradient(0deg, rgba(0,0,0,0) 0%, rgba(74,222,128,0.1) 50%, rgba(0,0,0,0) 100%);
-            opacity: 0.1; animation: scanline 8s linear infinite;
+            opacity: 0.1; will-change: transform; animation: scanline 8s linear infinite;
         }
-        @keyframes scanline { 0% { top: -100px; } 100% { top: 100%; } }
+        @keyframes scanline { 0% { transform: translateY(-100px); } 100% { transform: translateY(100vh); } }
 
         #canvas-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; transform-origin: 0 0; }
-        #workspace { position: absolute; transform-origin: 0 0; width: 100%; height: 100%; will-change: transform; }
+        #workspace { position: absolute; top: 0; left: 0; width: 0; height: 0; overflow: visible; transform-origin: 0 0; will-change: transform; backface-visibility: hidden; cursor: default; }
         
         #svg-layer {
             position: absolute; top: -10000px; left: -10000px; width: 20000px; height: 20000px;
-            overflow: visible; pointer-events: none; transform: translateZ(0); will-change: transform; z-index: 1;
+            overflow: visible; pointer-events: none; z-index: 1;
         }
         
         .connection-line { fill: none; transition: opacity 0.2s; pointer-events: none; }
@@ -141,11 +142,9 @@
         .image-wrapper { position: relative; width: 100%; overflow: hidden; border-radius: 0.5rem; border: 1px solid #333; aspect-ratio: 1 / 1; }
         .image-node img {
             position: absolute; top: 0; left: 0;
-            width: calc(100% * var(--img-res-scale, 1));
-            height: calc(100% * var(--img-res-scale, 1));
+            width: 100%;
+            height: 100%;
             max-width: none;
-            transform: scale(calc(1 / var(--img-res-scale, 1)));
-            transform-origin: top left;
             pointer-events: none;
             image-rendering: auto;
         }
@@ -572,7 +571,6 @@
         <div id="remote-cursors-layer" class="pointer-events-none" style="position:absolute; inset:0; overflow:hidden; z-index:99999;"></div>
         <div id="selection-box"></div>
     </div>
-    <div id="pan-capture-overlay" style="display: none; position: fixed; inset: 0; z-index: 8500; cursor: grabbing;"></div>
     
     <div id="pencil-cursor"></div>
     <div id="eraser-cursor">
@@ -931,18 +929,18 @@
         const domHitboxes = new Map();
         const domArrows = new Map();
         const domLabels = new Map();
-        const panCaptureOverlay = document.getElementById('pan-capture-overlay');
+        const renderedMultiSelectedIds = new Set();
+        let panRafId = null;
+        let dragRafId = null;
+        let pendingDragWorldPos = null;
 
         function setDraggingMode(active, isPan = false) {
-            if (panCaptureOverlay) {
-                const wantPanOverlay = (active && isPan) ? 'block' : 'none';
-                if (panCaptureOverlay.style.display !== wantPanOverlay) {
-                    panCaptureOverlay.style.display = wantPanOverlay;
-                }
+            if (isPan && container) {
+                if (active && container.style.cursor !== 'grabbing') container.style.cursor = 'grabbing';
             }
             const overlays = nodesLayer ? nodesLayer.getElementsByClassName('iframe-overlay') : null;
             if (overlays && overlays.length > 0) {
-                const disp = (active && !isPan) ? 'block' : 'none';
+                const disp = active ? 'block' : 'none';
                 for (let i = 0; i < overlays.length; i++) {
                     if (overlays[i].style.display !== disp) overlays[i].style.display = disp;
                 }
@@ -1818,7 +1816,7 @@
             nodesLayer.innerHTML = '';
             connectionsLayer.innerHTML = '';
             drawingsLayer.innerHTML = '';
-            domItems.clear(); domLines.clear(); domHitboxes.clear(); domArrows.clear(); domLabels.clear();
+            domItems.clear(); domLines.clear(); domHitboxes.clear(); domArrows.clear(); domLabels.clear(); renderedMultiSelectedIds.clear();
 
             // Sort so frames are strictly always behind other objects, then layer by zIndex
             boardData.items.sort((a, b) => {
@@ -2018,6 +2016,84 @@
             return ext && !base.toLowerCase().endsWith(ext) ? base + ext : base;
         }
 
+        const displayImageCache = new Map(); // fastKey -> { url, aspect, downscaled }
+
+        function dataUrlToDisplayBlob(dataUrl) {
+            const commaIdx = dataUrl.indexOf(',');
+            if (commaIdx === -1) return null;
+            const header = dataUrl.slice(0, commaIdx);
+            const mimeMatch = header.match(/data:([^;]+);/i);
+            const mime = mimeMatch ? mimeMatch[1] : 'image/png';
+            if (!/;base64$/i.test(header)) return null;
+            const bstr = atob(dataUrl.slice(commaIdx + 1));
+            let n = bstr.length;
+            const u8arr = new Uint8Array(n);
+            while (n--) u8arr[n] = bstr.charCodeAt(n);
+            return new Blob([u8arr], { type: mime });
+        }
+
+        function getDisplayImageEntry(rawUrl) {
+            if (!rawUrl || typeof rawUrl !== 'string' || !rawUrl.startsWith('data:image/')) {
+                return { url: rawUrl || '', aspect: null, downscaled: true };
+            }
+            const k = `${rawUrl.length}_${rawUrl.slice(0, 64)}_${rawUrl.slice(-64)}`;
+            const existing = displayImageCache.get(k);
+            if (existing) return existing;
+            let blobUrl = rawUrl;
+            try {
+                const blob = dataUrlToDisplayBlob(rawUrl);
+                if (blob) blobUrl = URL.createObjectURL(blob);
+            } catch (e) {}
+            const isGif = /^data:image\/gif/i.test(rawUrl);
+            const entry = { url: blobUrl, aspect: null, downscaled: isGif || blobUrl === rawUrl };
+            displayImageCache.set(k, entry);
+            return entry;
+        }
+
+        function maybeDownscaleDisplayImage(imgEl, entry) {
+            if (!imgEl || !entry || !imgEl.naturalWidth || !imgEl.naturalHeight) return;
+            const w = imgEl.naturalWidth;
+            const h = imgEl.naturalHeight;
+            entry.aspect = `${w} / ${h}`;
+            if (entry.downscaled || (w <= 1280 && h <= 1280)) return;
+            entry.downscaled = true;
+            const run = () => {
+                const maxDim = 1280;
+                const ratio = Math.min(maxDim / w, maxDim / h);
+                const tw = Math.max(1, Math.round(w * ratio));
+                const th = Math.max(1, Math.round(h * ratio));
+                const canvas = document.createElement('canvas');
+                canvas.width = tw;
+                canvas.height = th;
+                const ctx = canvas.getContext('2d');
+                if (!ctx) return;
+                try {
+                    ctx.drawImage(imgEl, 0, 0, tw, th);
+                    canvas.toBlob((thumbBlob) => {
+                        if (!thumbBlob) return;
+                        const oldUrl = entry.url;
+                        const thumbUrl = URL.createObjectURL(thumbBlob);
+                        entry.url = thumbUrl;
+                        if (nodesLayer) {
+                            const imgs = nodesLayer.getElementsByTagName('img');
+                            for (let i = 0; i < imgs.length; i++) {
+                                if (imgs[i].getAttribute('src') === oldUrl || imgs[i].src === oldUrl) {
+                                    imgs[i].src = thumbUrl;
+                                }
+                            }
+                        } else if (imgEl.isConnected) {
+                            imgEl.src = thumbUrl;
+                        }
+                        if (oldUrl && oldUrl.startsWith('blob:')) {
+                            setTimeout(() => { try { URL.revokeObjectURL(oldUrl); } catch (e) {} }, 2000);
+                        }
+                    }, 'image/webp', 0.88);
+                } catch (e) {}
+            };
+            if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 1000 });
+            else setTimeout(run, 50);
+        }
+
         function renderItem(item) {
             const el = document.createElement('div');
             el.className = `theory-node ${item.locked ? 'locked-node' : ''} ${item.type === 'node' ? 'small-node' : ''} ${item.type === 'image' ? 'image-node' : ''} ${item.type === 'timeline' ? 'timeline-node' : ''} ${item.type === 'frame' ? 'frame-node' : ''}`;
@@ -2187,11 +2263,12 @@
                 }
 
             } else if (item.type === 'image') {
+                const dispEntry = getDisplayImageEntry(item.url);
                 el.innerHTML = `
                     <div class="w-full cursor-grab active:cursor-grabbing drag-handle pointer-events-auto relative">
                         ${item.locked ? '<span class="absolute top-2 left-2 text-red-400 bg-zinc-900/80 p-1 rounded text-xs z-10" title="Locked"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg></span>' : ''}
-                        <div class="image-wrapper">
-                            <img src="${item.url}" alt="board image" decoding="async" />
+                        <div class="image-wrapper"${dispEntry.aspect ? ` style="aspect-ratio: ${dispEntry.aspect};"` : ''}>
+                            <img src="${escapeHtml(dispEntry.url)}" alt="board image" />
                         </div>
                     </div>
                     <div class="image-caption ${editableClass} heading-font w-full pointer-events-auto" style="font-size: ${fontSize}px;" ${isEditable} spellcheck="false">${escapeHtml(item.caption) || ''}</div>
@@ -2200,7 +2277,9 @@
                 const imgEl = el.querySelector('.image-wrapper img');
                 const setAspect = () => {
                     if (imgEl.naturalWidth && imgEl.naturalHeight) {
-                        imgEl.parentElement.style.aspectRatio = `${imgEl.naturalWidth} / ${imgEl.naturalHeight}`;
+                        const asp = dispEntry.aspect || `${imgEl.naturalWidth} / ${imgEl.naturalHeight}`;
+                        imgEl.parentElement.style.aspectRatio = asp;
+                        maybeDownscaleDisplayImage(imgEl, dispEntry);
                     }
                 };
                 imgEl.addEventListener('load', setAspect);
@@ -3171,30 +3250,18 @@
                 }
                 state.lastClientX = e.clientX;
                 state.lastClientY = e.clientY;
-                updateTransform();
+                if (!panRafId) {
+                    panRafId = requestAnimationFrame(() => {
+                        panRafId = null;
+                        updateTransform();
+                    });
+                }
             } 
             else if (state.isDragging) {
-                const startW = state.dragStartWorld || screenToWorld(state.startX, state.startY);
-                const dx = worldPos.x - startW.x;
-                const dy = worldPos.y - startW.y;
-
-                const list = state.draggedItemsList || [];
-                for (let i = 0; i < list.length; i++) {
-                    const entry = list[i];
-                    const item = entry.item;
-                    if (item && !item.locked) {
-                        let newX = item._startX + dx; let newY = item._startY + dy;
-                        if (state.snapToGrid) {
-                            newX = Math.round(newX / GRID_SIZE) * GRID_SIZE;
-                            newY = Math.round(newY / GRID_SIZE) * GRID_SIZE;
-                        }
-                        item.x = newX; item.y = newY;
-                        if (entry.el) entry.el.style.transform = `translate(${item.x}px, ${item.y}px)`;
-                    }
+                pendingDragWorldPos = worldPos;
+                if (!dragRafId) {
+                    dragRafId = requestAnimationFrame(flushPendingItemDrag);
                 }
-
-                updateConnections(state.activeDraggedIdSet);
-                scheduleMinimapUpdate();
             }
             else if (state.isResizing) {
                 const startW = state.dragStartWorld || screenToWorld(state.startX, state.startY);
@@ -3238,7 +3305,44 @@
             else if (state.isErasing) { eraseAtPoint(e.clientX, e.clientY); }
         }
 
+        function flushPendingItemDrag() {
+            dragRafId = null;
+            if (!state.isDragging || !pendingDragWorldPos) return;
+            const startW = state.dragStartWorld || screenToWorld(state.startX, state.startY);
+            const dx = pendingDragWorldPos.x - startW.x;
+            const dy = pendingDragWorldPos.y - startW.y;
+
+            const list = state.draggedItemsList || [];
+            for (let i = 0; i < list.length; i++) {
+                const entry = list[i];
+                const item = entry.item;
+                if (item && !item.locked) {
+                    let newX = item._startX + dx; let newY = item._startY + dy;
+                    if (state.snapToGrid) {
+                        newX = Math.round(newX / GRID_SIZE) * GRID_SIZE;
+                        newY = Math.round(newY / GRID_SIZE) * GRID_SIZE;
+                    }
+                    item.x = newX; item.y = newY;
+                    if (entry.el) entry.el.style.transform = `translate(${item.x}px, ${item.y}px)`;
+                }
+            }
+
+            updateConnections(state.activeDraggedIdSet);
+            scheduleMinimapUpdate();
+        }
+
         function handleMouseUp(e) {
+            if (panRafId) {
+                cancelAnimationFrame(panRafId);
+                panRafId = null;
+                updateTransform();
+            }
+            if (dragRafId) {
+                cancelAnimationFrame(dragRafId);
+                dragRafId = null;
+                flushPendingItemDrag();
+            }
+            pendingDragWorldPos = null;
             const wasMutatingDrag = state.isDragging || state.isResizing || state.isMovingTimelineEvent || state.isResizingTimelineEvent;
             if (wasMutatingDrag) {
                 saveState();
@@ -3386,6 +3490,7 @@
             state.selectedItemIds.forEach(id => {
                 const el = domItems.get(id);
                 if (el) el.classList.remove('multi-selected');
+                renderedMultiSelectedIds.delete(id);
             });
             state.selectedItemIds.clear(); state.selectedLineIds.clear();
             const alignBar = document.getElementById('align-bar');
@@ -3397,9 +3502,21 @@
         }
 
         function updateSelectionVisuals() {
-            domItems.forEach((el, id) => {
-                if (state.selectedItemIds.has(id)) el.classList.add('multi-selected');
-                else el.classList.remove('multi-selected');
+            renderedMultiSelectedIds.forEach(id => {
+                if (!state.selectedItemIds.has(id)) {
+                    const el = domItems.get(id);
+                    if (el) el.classList.remove('multi-selected');
+                    renderedMultiSelectedIds.delete(id);
+                }
+            });
+            state.selectedItemIds.forEach(id => {
+                if (!renderedMultiSelectedIds.has(id)) {
+                    const el = domItems.get(id);
+                    if (el) {
+                        el.classList.add('multi-selected');
+                        renderedMultiSelectedIds.add(id);
+                    }
+                }
             });
             const alignBar = document.getElementById('align-bar');
             if (alignBar) {
@@ -3929,8 +4046,7 @@
         }
 
         function screenToWorld(x, y) {
-            const containerRect = workspace ? workspace.getBoundingClientRect() : {left:0, top:0};
-            return { x: (x - containerRect.left) / state.scale, y: (y - containerRect.top) / state.scale };
+            return { x: (x - state.panX) / state.scale, y: (y - state.panY) / state.scale };
         }
 
         function updateMinimap() {
@@ -4064,7 +4180,6 @@
             }
         }
 
-        let lastImgResScale = 1;
         let minimapRafPending = false;
         function scheduleMinimapUpdate() {
             if (minimapRafPending) return;
@@ -4078,11 +4193,6 @@
         function updateTransform() {
             if (workspace) {
                 workspace.style.transform = `translate(${state.panX}px, ${state.panY}px) scale(${state.scale})`;
-                const resScale = Math.max(1, state.scale);
-                if (resScale !== lastImgResScale) {
-                    lastImgResScale = resScale;
-                    workspace.style.setProperty('--img-res-scale', resScale);
-                }
             }
             if (state.isPanning || state.isDragging) {
                 scheduleMinimapUpdate();
