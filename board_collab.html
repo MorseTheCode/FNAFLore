@@ -4359,6 +4359,7 @@
         let ydoc = null;
         let peer = null;
         let isHost = false;
+        let currentJoinedRoomId = null;
         window.collabIsConnected = false;
         window.collabIsPromotedSession = false;
         window.collabClearPromotedSession = () => { window.collabIsPromotedSession = false; };
@@ -5241,7 +5242,7 @@
             const frag = document.createDocumentFragment();
             cachedPublicBoardsList.forEach(r => {
                 const isSelf = isHost && peer && currentPublishedRoomId === r.roomId;
-                const isJoined = !isHost && !!peer && activeRoom === r.roomId;
+                const isJoined = !isHost && !!peer && currentJoinedRoomId === r.roomId;
                 const isConnected = isSelf || isJoined;
                 const btnLabel = isSelf ? 'Host' : (isJoined ? 'Joined' : 'Join');
                 const row = document.createElement('div');
@@ -6239,9 +6240,11 @@
             const startAsGuest = () => {
                 isHost = false;
                 window.collabIsGuest = true;
+                currentJoinedRoomId = cleanRoom;
                 hasInitialSync = false;
                 initYdoc();
                 peer = new Peer(PEER_OPTIONS);
+                if (cachedPublicBoardsList.length > 0) renderPublicBoardsList();
                 let connectTimer = null;
                 let lastIceState = 'new';
                 peer.on('open', () => {
@@ -6435,6 +6438,7 @@
             }
             isHost = false;
             window.collabIsGuest = false;
+            currentJoinedRoomId = null;
             try {
                 const cleanUrl = new URL(window.location.href);
                 if (cleanUrl.searchParams.has('room')) {
