@@ -4200,6 +4200,9 @@
     <script type="module">
         import * as Y from 'https://esm.sh/yjs@13.6.19';
         import { Peer } from 'https://esm.sh/peerjs@1.5.4';
+        import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+        import { getAuth, signInAnonymously } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+        import { getDatabase, ref as dbRef, set as dbSet, remove as dbRemove, onDisconnect as dbOnDisconnect, onValue as dbOnValue } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js';
 
         function hslToHex(h, s, l) {
             s /= 100;
@@ -4360,6 +4363,10 @@
         let peer = null;
         let isHost = false;
         let currentJoinedRoomId = null;
+        let hostFailoverSeed = '';
+        let latestFailoverPlan = null;
+        let activeFailoverRecovery = null;
+        let suppressAutoFailover = false;
         window.collabIsConnected = false;
         window.collabIsPromotedSession = false;
         window.collabClearPromotedSession = () => { window.collabIsPromotedSession = false; };
@@ -4401,6 +4408,57 @@
 
         const FIREBASE_DB_URL = 'https://fnaf-theory-board-default-rtdb.firebaseio.com';
         const FIREBASE_API_KEY = 'AIzaSyA_KWwBVjHiicBiDV7hdTL9g_p2GNxKTcI';
+        const PUBLIC_ROOM_HEARTBEAT_MS = 45 * 1000;
+        const PUBLIC_ROOM_TTL_MS = 2.5 * 60 * 1000;
+
+        let fbApp = null;
+        let fbSdkAuth = null;
+        let fbRtdb = null;
+        let rtdbSdkUid = null;
+        let rtdbSdkToken = null;
+        let rtdbSdkAuthInFlight = null;
+        let activeOnDisconnectRef = null;
+        try {
+            fbApp = initializeApp({
+                apiKey: FIREBASE_API_KEY,
+                databaseURL: FIREBASE_DB_URL
+            }, 'fnaf-rtdb-presence');
+            fbSdkAuth = getAuth(fbApp);
+            fbRtdb = getDatabase(fbApp);
+            dbOnValue(dbRef(fbRtdb, '.info/connected'), (snap) => {
+                if (snap.val() === true && typeof publishPublicRoom === 'function' && isHost && peer && publicCheck && publicCheck.checked && currentPublishedRoomId) {
+                    publishPublicRoom(true);
+                }
+            });
+        } catch (e) {
+            console.warn('[Firebase] RTDB SDK init failed, falling back to REST:', e);
+            fbApp = null;
+            fbSdkAuth = null;
+            fbRtdb = null;
+        }
+
+        async function ensureRtdbSdkAuth(forceRefresh = false) {
+            if (!fbSdkAuth) return null;
+            if (!forceRefresh && fbSdkAuth.currentUser && rtdbSdkUid && rtdbSdkToken) {
+                return { uid: rtdbSdkUid, idToken: rtdbSdkToken };
+            }
+            if (rtdbSdkAuthInFlight) return rtdbSdkAuthInFlight;
+            rtdbSdkAuthInFlight = (async () => {
+                try {
+                    let user = fbSdkAuth.currentUser;
+                    if (!user) {
+                        const cred = await signInAnonymously(fbSdkAuth);
+                        user = cred.user;
+                    }
+                    rtdbSdkUid = user.uid;
+                    rtdbSdkToken = await user.getIdToken(forceRefresh);
+                    return { uid: rtdbSdkUid, idToken: rtdbSdkToken };
+                } finally {
+                    rtdbSdkAuthInFlight = null;
+                }
+            })();
+            return rtdbSdkAuthInFlight;
+        }
         const FB_AUTH_KEY = 'theory_board_fb_auth_v1';
         let fbAuthCache = null;
         try {
@@ -4974,8 +5032,8 @@
                 const now = Date.now();
                 for (const r of Object.values(data)) {
                     if (!r || !r.roomId || !r.boardId) continue;
-                    if (r.updatedAt && now - r.updatedAt >= 6 * 60 * 60 * 1000) continue;
-                    if (r.boardId === boardId && r.roomId !== myRoomId && r.ownerUid !== myUid) {
+                    if (r.updatedAt && now - r.updatedAt >= PUBLIC_ROOM_TTL_MS) continue;
+                    if (r.boardId === boardId && r.roomId !== myRoomId && r.ownerUid !== myUid && (!rtdbSdkUid || r.ownerUid !== rtdbSdkUid)) {
                         return r;
                     }
                 }
@@ -5139,30 +5197,58 @@
         }
         updateHostPwButton();
 
-        async function publishPublicRoom() {
+        async function publishPublicRoom(isHeartbeat = false) {
             if (!isHost || !peer || !publicCheck || !publicCheck.checked) return;
             const roomId = (roomInput.value || '').trim().replace(/[^a-zA-Z0-9_-]/g, '-');
             if (!roomId) return;
             const opSeq = ++publicRoomOpSeq;
+            const buildPayload = (uid) => ({
+                roomId,
+                boardId: getActiveBoardId(),
+                boardName: activeCollabBoardName || getActiveBoardName(),
+                hostName: (nameInput.value || '').trim() || 'Anonymous',
+                hasPassword: !!hostPassword,
+                ownerUid: uid,
+                updatedAt: Date.now()
+            });
             try {
+                if (fbRtdb && fbSdkAuth) {
+                    const sdkAuth = await ensureRtdbSdkAuth();
+                    if (opSeq !== publicRoomOpSeq || !isHost || !peer || !publicCheck || !publicCheck.checked) return;
+                    const roomRef = dbRef(fbRtdb, 'rooms/' + roomId);
+                    if (activeOnDisconnectRef && activeOnDisconnectRef.key !== roomId) {
+                        try { await dbOnDisconnect(activeOnDisconnectRef).cancel(); } catch (e) {}
+                        activeOnDisconnectRef = null;
+                    }
+                    try {
+                        await dbOnDisconnect(roomRef).remove();
+                        await dbSet(roomRef, buildPayload(sdkAuth.uid));
+                    } catch (sdkErr) {
+                        const errMsg = String(sdkErr && (sdkErr.code || sdkErr.message) || '');
+                        if (errMsg.toUpperCase().includes('PERMISSION_DENIED')) {
+                            if (publicCheck) publicCheck.checked = false;
+                            showAlert('That public Room ID is currently owned by another host. Try a different Room ID.');
+                            return;
+                        }
+                        throw sdkErr;
+                    }
+                    if (opSeq !== publicRoomOpSeq || !isHost || !peer || !publicCheck || !publicCheck.checked) {
+                        removePublicRoom(roomId, false);
+                        return;
+                    }
+                    activeOnDisconnectRef = roomRef;
+                    currentPublishedRoomId = roomId;
+                    if (!isHeartbeat) fetchPublicBoards();
+                    return;
+                }
+
                 let auth = await ensureFirebaseAuth();
                 if (opSeq !== publicRoomOpSeq || !isHost || !peer || !publicCheck || !publicCheck.checked) return;
-                const sendPut = async (token, uid) => {
-                    const payload = {
-                        roomId,
-                        boardId: getActiveBoardId(),
-                        boardName: activeCollabBoardName || getActiveBoardName(),
-                        hostName: (nameInput.value || '').trim() || 'Anonymous',
-                        hasPassword: !!hostPassword,
-                        ownerUid: uid,
-                        updatedAt: Date.now()
-                    };
-                    return fetch(`${FIREBASE_DB_URL}/rooms/${encodeURIComponent(roomId)}.json?auth=${encodeURIComponent(token)}`, {
-                        method: 'PUT',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(payload)
-                    });
-                };
+                const sendPut = async (token, uid) => fetch(`${FIREBASE_DB_URL}/rooms/${encodeURIComponent(roomId)}.json?auth=${encodeURIComponent(token)}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(buildPayload(uid))
+                });
                 let res = await sendPut(auth.idToken, auth.uid);
                 if (res.status === 401) {
                     auth = await ensureFirebaseAuth(true);
@@ -5180,7 +5266,7 @@
                         return;
                     }
                     currentPublishedRoomId = roomId;
-                    fetchPublicBoards();
+                    if (!isHeartbeat) fetchPublicBoards();
                 }
             } catch (e) {
                 console.warn('[Firebase] Failed to publish room:', e);
@@ -5194,7 +5280,8 @@
             if (currentPublishedRoomId === target) currentPublishedRoomId = null;
 
             if (useKeepalive) {
-                const token = fbAuthCache && fbAuthCache.idToken ? `?auth=${encodeURIComponent(fbAuthCache.idToken)}` : '';
+                const rawToken = rtdbSdkToken || (fbAuthCache && fbAuthCache.idToken) || '';
+                const token = rawToken ? `?auth=${encodeURIComponent(rawToken)}` : '';
                 try {
                     fetch(`${FIREBASE_DB_URL}/rooms/${encodeURIComponent(target)}.json${token}`, {
                         method: 'DELETE',
@@ -5205,6 +5292,18 @@
             }
 
             try {
+                if (fbRtdb && fbSdkAuth) {
+                    await ensureRtdbSdkAuth();
+                    const roomRef = dbRef(fbRtdb, 'rooms/' + target);
+                    if (activeOnDisconnectRef && activeOnDisconnectRef.key === target) {
+                        try { await dbOnDisconnect(activeOnDisconnectRef).cancel(); } catch (e) {}
+                        activeOnDisconnectRef = null;
+                    }
+                    await dbRemove(roomRef);
+                    fetchPublicBoards();
+                    return;
+                }
+
                 let auth = await ensureFirebaseAuth();
                 let res = await fetch(`${FIREBASE_DB_URL}/rooms/${encodeURIComponent(target)}.json?auth=${encodeURIComponent(auth.idToken)}`, {
                     method: 'DELETE'
@@ -5282,7 +5381,7 @@
                 if (!res.ok) throw new Error(`HTTP ${res.status}`);
                 const data = await res.json();
                 const now = Date.now();
-                const list = data ? Object.values(data).filter(r => r && r.roomId && (!r.updatedAt || now - r.updatedAt < 6 * 60 * 60 * 1000)) : [];
+                const list = data ? Object.values(data).filter(r => r && r.roomId && (!r.updatedAt || now - r.updatedAt < PUBLIC_ROOM_TTL_MS)) : [];
                 list.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
                 cachedPublicBoardsList = list;
                 renderPublicBoardsList();
@@ -5317,6 +5416,7 @@
         }
         window.collabRefreshPublicRoom = function() {
             if (isHost && peer && publicCheck && publicCheck.checked) publishPublicRoom();
+            if (isHost && peer) broadcastFailoverPlan();
         };
         window.collabOnBoardChanged = function() {
             clearPendingCloudConflict();
@@ -5325,6 +5425,7 @@
             } else if (isHost && peer) {
                 if (publicCheck && publicCheck.checked) publishPublicRoom();
                 syncHostBoardWithFirestoreOnConnect(false);
+                broadcastFailoverPlan();
             }
         };
 
@@ -5346,6 +5447,7 @@
                     const cleanRoom = (roomInput && roomInput.value ? roomInput.value : '').trim().replace(/[^a-zA-Z0-9_-]/g, '-');
                     removePublicRoom(currentPublishedRoomId || cleanRoom, false);
                 }
+                broadcastFailoverPlan();
             });
         }
         if (hostPwBtn && hostPwModal) {
@@ -5501,6 +5603,7 @@
                             renderRemoteCursors();
                             broadcastMsg({ type: 'peer-left', id: pid }, pid);
                         }
+                        broadcastFailoverPlan();
                         renderPeersModal();
                     });
                     row.querySelector('.peer-kick-btn').addEventListener('click', () => {
@@ -5934,6 +6037,11 @@
 
             const onConnOpen = () => {
                 conn._lastSeen = Date.now();
+                suppressAutoFailover = false;
+                if (!isHost && activeFailoverRecovery) {
+                    if (activeFailoverRecovery.timer) clearTimeout(activeFailoverRecovery.timer);
+                    activeFailoverRecovery = null;
+                }
                 console.info('[Collab] conn open with', conn.peer, 'isHost=', isHost);
                 setCollabStatus('online');
                 if (conn.peerConnection) {
@@ -5992,6 +6100,14 @@
                 conn._lastSeen = Date.now();
                 if (!msg || !msg.type) return;
                 if (msg.type === 'ping') {
+                    try { conn.send({ type: 'pong' }); } catch (e) {}
+                    return;
+                } else if (msg.type === 'pong') {
+                    return;
+                } else if (msg.type === 'failover-plan') {
+                    if (!isHost && Array.isArray(msg.candidates)) {
+                        latestFailoverPlan = msg;
+                    }
                     return;
                 } else if (msg.type === 'bye') {
                     handlePeerDisconnect();
@@ -6030,52 +6146,27 @@
                             return;
                         }
                         sendInitialSyncIfHost();
+                        broadcastFailoverPlan();
                         if (peersModal && peersModal.style.display === 'flex') renderPeersModal();
                     }
                 } else if (msg.type === 'auth-failed') {
+                    suppressAutoFailover = true;
                     const retryRoom = roomInput.value;
                     disconnectRoom();
                     openJoinPasswordModal(retryRoom, retryRoom, msg.reason || 'Incorrect password.');
                 } else if (msg.type === 'permission') {
                     setViewOnlyMode(!!msg.viewOnly);
                 } else if (msg.type === 'promote-host') {
-                    const nextRoom = msg.nextRoomId;
-                    const wasPublic = !!msg.wasPublic;
-                    pendingPromotedCloudDocId = msg.cloudDocId || null;
-                    pendingPromotedBoardName = msg.boardName || null;
-                    pendingPromotedBoardId = msg.boardId || null;
-                    disconnectRoom(true);
-                    activeCollabCloudDocId = pendingPromotedCloudDocId;
-                    pendingPromotedCloudDocId = null;
-                    activeCollabBoardName = pendingPromotedBoardName;
-                    pendingPromotedBoardName = null;
-                    activeCollabBoardId = pendingPromotedBoardId;
-                    pendingPromotedBoardId = null;
-                    if (activeCollabBoardId && boardData) boardData.boardId = activeCollabBoardId;
-                    const meta = getBoardsMeta();
-                    const matchingLocal = activeCollabBoardId ? meta.boards.find(b => b.id === activeCollabBoardId) : null;
-                    if (matchingLocal) {
-                        window.collabIsPromotedSession = false;
-                        if (meta.activeId !== matchingLocal.id) {
-                            meta.activeId = matchingLocal.id;
-                            saveBoardsMeta(meta);
-                            renderBoardSelector();
-                        }
-                    } else {
-                        window.collabIsPromotedSession = true;
-                        const sel = document.getElementById('board-selector');
-                        if (sel && sel.selectedOptions && sel.selectedOptions[0] && activeCollabBoardName) {
-                            sel.selectedOptions[0].textContent = activeCollabBoardName;
-                        }
-                    }
-                    if (nextRoom) {
-                        roomInput.value = nextRoom;
-                        if (publicCheck) publicCheck.checked = wasPublic;
-                        setTimeout(() => {
-                            connectRoom(nextRoom, false, true);
-                        }, 150);
-                    }
+                    suppressAutoFailover = true;
+                    promoteSelfToHost({
+                        nextRoom: msg.nextRoomId,
+                        wasPublic: !!msg.wasPublic,
+                        cloudDocId: msg.cloudDocId || null,
+                        boardName: msg.boardName || null,
+                        boardId: msg.boardId || null
+                    });
                 } else if (msg.type === 'host-migrating') {
+                    suppressAutoFailover = true;
                     const nextRoom = msg.nextRoomId;
                     disconnectRoom(true);
                     setCollabStatus('connecting');
@@ -6086,6 +6177,7 @@
                         }, 900);
                     }
                 } else if (msg.type === 'room-closed' || msg.type === 'kicked' || msg.type === 'banned') {
+                    suppressAutoFailover = true;
                     const reason = msg.reason || (msg.type === 'banned' ? 'You were banned by the host.' : (msg.type === 'room-closed' ? 'The host stopped hosting this room.' : 'You were kicked by the host.'));
                     disconnectRoom();
                     showAlert(reason);
@@ -6167,6 +6259,15 @@
                 renderRemoteCursors();
                 if (isHost && hadConn) {
                     broadcastMsg({ type: 'peer-left', id: conn.peer });
+                    broadcastFailoverPlan();
+                } else if (!isHost && hadConn && !suppressAutoFailover) {
+                    if (hasInitialSync && latestFailoverPlan && Array.isArray(latestFailoverPlan.candidates) && latestFailoverPlan.candidates.length > 0) {
+                        attemptHostFailover(latestFailoverPlan, 0);
+                    } else if (!activeFailoverRecovery) {
+                        disconnectRoom(false);
+                        fetchPublicBoards();
+                        showAlert('The host disconnected and no backup host was available.');
+                    }
                 }
             };
             conn._forceDisconnect = handlePeerDisconnect;
@@ -6177,6 +6278,7 @@
 
         function connectRoom(roomId, asGuestOnly = false, preserveLocalView = false, hostOnly = false, retryCount = 0) {
             disconnectRoom(preserveLocalView);
+            suppressAutoFailover = false;
             const cleanRoom = (roomId || '').trim().replace(/[^a-zA-Z0-9_-]/g, '-');
             if (!cleanRoom) {
                 showAlert('Please enter a valid Room ID.');
@@ -6260,6 +6362,10 @@
                     connectTimer = setTimeout(() => {
                         if (peer && !isConnReady(conn)) {
                             console.warn('[Collab] Guest connection timed out to', hostPeerId, 'ICE:', lastIceState);
+                            if (activeFailoverRecovery) {
+                                attemptHostFailover(activeFailoverRecovery.plan, activeFailoverRecovery.tryIndex + 1);
+                                return;
+                            }
                             disconnectRoom();
                             fetchPublicBoards();
                             const hint = (lastIceState === 'checking' || lastIceState === 'new')
@@ -6267,7 +6373,7 @@
                                 : '';
                             showAlert('Could not connect to the host (timed out or host went offline).' + hint);
                         }
-                    }, 15000);
+                    }, activeFailoverRecovery ? 7000 : 15000);
                     conn.on('open', () => { if (connectTimer) { clearTimeout(connectTimer); connectTimer = null; } });
                     conn.on('close', () => { if (connectTimer) { clearTimeout(connectTimer); connectTimer = null; } });
                     conn.on('error', () => { if (connectTimer) { clearTimeout(connectTimer); connectTimer = null; } });
@@ -6275,6 +6381,17 @@
                 peer.on('error', (err) => {
                     if (connectTimer) { clearTimeout(connectTimer); connectTimer = null; }
                     console.warn('PeerJS guest error:', err);
+                    if (activeFailoverRecovery) {
+                        if (err && err.type === 'peer-unavailable' && retryCount < 2) {
+                            const targetRoom = cleanRoom;
+                            activeFailoverRecovery.timer = setTimeout(() => {
+                                if (!isHost && activeFailoverRecovery) connectRoom(targetRoom, true, true, false, retryCount + 1);
+                            }, 1000);
+                            return;
+                        }
+                        attemptHostFailover(activeFailoverRecovery.plan, activeFailoverRecovery.tryIndex + 1);
+                        return;
+                    }
                     if (err && err.type === 'peer-unavailable' && preserveLocalView && retryCount < 4) {
                         setTimeout(() => {
                             if (!isHost) connectRoom(cleanRoom, true, true, false, retryCount + 1);
@@ -6300,6 +6417,7 @@
             peer = new Peer(hostPeerId, PEER_OPTIONS);
             peer.on('open', () => {
                 window.collabIsConnected = true;
+                hostFailoverSeed = Math.random().toString(36).slice(2, 7);
                 markLastHostRoom(cleanRoom);
                 initYdoc();
                 hasInitialSync = true;
@@ -6346,9 +6464,8 @@
             });
         }
 
-        function pickBestHostCandidate() {
-            let bestPid = null;
-            let bestRtt = Infinity;
+        function getEligibleHostCandidates() {
+            const list = [];
             dataConns.forEach((conn, pid) => {
                 if (!isConnReady(conn)) return;
                 const pm = peerMeta.get(pid);
@@ -6356,12 +6473,113 @@
                 if (hostPassword && !pm.authenticated) return;
                 if (pm.viewOnly) return;
                 const rtt = typeof pm.rtt === 'number' ? pm.rtt : 999;
-                if (bestPid === null || rtt < bestRtt) {
-                    bestRtt = rtt;
-                    bestPid = pid;
-                }
+                list.push({ pid, clientId: pm.clientId || pid, rtt });
             });
-            return bestPid;
+            list.sort((a, b) => (a.rtt - b.rtt) || a.clientId.localeCompare(b.clientId));
+            return list;
+        }
+
+        function pickBestHostCandidate() {
+            const eligible = getEligibleHostCandidates();
+            return eligible.length > 0 ? eligible[0].pid : null;
+        }
+
+        function broadcastFailoverPlan() {
+            if (!isHost || !peer || !hostFailoverSeed) return;
+            const eligible = getEligibleHostCandidates();
+            const activeBoardId = activeCollabBoardId || getActiveBoardId();
+            const cloudDocId = isBoardLocalOnly()
+                ? null
+                : (activeCollabCloudDocId || (fbAuthCache && fbAuthCache.uid ? `${fbAuthCache.uid}_${activeBoardId}` : null));
+            const plan = {
+                type: 'failover-plan',
+                candidates: eligible.map((c, idx) => ({
+                    peerId: c.pid,
+                    clientId: c.clientId,
+                    roomId: `fnaf-${hostFailoverSeed}-${idx}`
+                })),
+                wasPublic: !!(publicCheck && publicCheck.checked),
+                cloudDocId,
+                boardName: activeCollabBoardName || getActiveBoardName(),
+                boardId: activeBoardId
+            };
+            broadcastMsg(plan);
+        }
+
+        function promoteSelfToHost({ nextRoom, wasPublic, cloudDocId, boardName, boardId }) {
+            pendingPromotedCloudDocId = cloudDocId || null;
+            pendingPromotedBoardName = boardName || null;
+            pendingPromotedBoardId = boardId || null;
+            disconnectRoom(true);
+            activeCollabCloudDocId = pendingPromotedCloudDocId;
+            pendingPromotedCloudDocId = null;
+            activeCollabBoardName = pendingPromotedBoardName;
+            pendingPromotedBoardName = null;
+            activeCollabBoardId = pendingPromotedBoardId;
+            pendingPromotedBoardId = null;
+            if (activeCollabBoardId && boardData) boardData.boardId = activeCollabBoardId;
+            const meta = getBoardsMeta();
+            const matchingLocal = activeCollabBoardId ? meta.boards.find(b => b.id === activeCollabBoardId) : null;
+            if (matchingLocal) {
+                window.collabIsPromotedSession = false;
+                if (meta.activeId !== matchingLocal.id) {
+                    meta.activeId = matchingLocal.id;
+                    saveBoardsMeta(meta);
+                    renderBoardSelector();
+                }
+            } else {
+                window.collabIsPromotedSession = true;
+                const sel = document.getElementById('board-selector');
+                if (sel && sel.selectedOptions && sel.selectedOptions[0] && activeCollabBoardName) {
+                    sel.selectedOptions[0].textContent = activeCollabBoardName;
+                }
+            }
+            if (nextRoom) {
+                roomInput.value = nextRoom;
+                if (publicCheck) publicCheck.checked = !!wasPublic;
+                setTimeout(() => {
+                    connectRoom(nextRoom, false, true, true);
+                }, 150);
+            }
+        }
+
+        function attemptHostFailover(plan, tryIndex = 0) {
+            if (!plan || !Array.isArray(plan.candidates) || tryIndex >= plan.candidates.length) {
+                if (activeFailoverRecovery && activeFailoverRecovery.timer) clearTimeout(activeFailoverRecovery.timer);
+                activeFailoverRecovery = null;
+                latestFailoverPlan = null;
+                disconnectRoom(false);
+                fetchPublicBoards();
+                showAlert('The host disconnected and no backup host was available.');
+                return;
+            }
+            const target = plan.candidates[tryIndex];
+            const isMe = target.clientId === myClientId || (peer && target.peerId === peer.id);
+            if (isMe) {
+                console.info('[Collab] Host crashed/dropped — promoting self as backup host:', target.roomId);
+                if (activeFailoverRecovery && activeFailoverRecovery.timer) clearTimeout(activeFailoverRecovery.timer);
+                activeFailoverRecovery = null;
+                latestFailoverPlan = null;
+                promoteSelfToHost({
+                    nextRoom: target.roomId,
+                    wasPublic: !!plan.wasPublic,
+                    cloudDocId: plan.cloudDocId || null,
+                    boardName: plan.boardName || null,
+                    boardId: plan.boardId || null
+                });
+                return;
+            }
+            console.info('[Collab] Host crashed/dropped — reconnecting to backup host candidate #' + tryIndex + ':', target.roomId);
+            if (activeFailoverRecovery && activeFailoverRecovery.timer) clearTimeout(activeFailoverRecovery.timer);
+            activeFailoverRecovery = { plan, tryIndex, timer: null };
+            disconnectRoom(true);
+            setCollabStatus('connecting');
+            roomInput.value = target.roomId;
+            activeFailoverRecovery.timer = setTimeout(() => {
+                if (activeFailoverRecovery && activeFailoverRecovery.tryIndex === tryIndex) {
+                    connectRoom(target.roomId, true, true, false, 0);
+                }
+            }, 1200);
         }
 
         async function leaveAndTransferHost() {
@@ -6417,6 +6635,7 @@
         }
 
         function disconnectRoom(preserveBoard = false) {
+            suppressAutoFailover = true;
             const wasPromoted = !!window.collabIsPromotedSession;
             if (!preserveBoard) {
                 activeCollabCloudDocId = null;
@@ -6424,6 +6643,9 @@
                 activeCollabBoardId = null;
                 cloudOwnershipBlockedBoardId = null;
                 window.collabIsPromotedSession = false;
+                latestFailoverPlan = null;
+                if (activeFailoverRecovery && activeFailoverRecovery.timer) clearTimeout(activeFailoverRecovery.timer);
+                activeFailoverRecovery = null;
                 clearPendingCloudConflict();
             }
             const wasGuest = !isHost && !!peer;
@@ -6642,11 +6864,18 @@
             }
         });
 
-        // Keep WebRTC NAT bindings warm without disconnecting backgrounded/throttled tabs
+        // Keep WebRTC NAT bindings warm and detect silent host crashes on guests
         setInterval(() => {
             if (!peer || dataConns.size === 0) return;
+            const now = Date.now();
             dataConns.forEach((c) => {
                 if (isConnReady(c)) {
+                    if (!isHost && document.visibilityState === 'visible' && c._lastSeen && now - c._lastSeen > 25000 && c._forceDisconnect) {
+                        console.warn('[Collab] Host ping timeout detected, triggering disconnect/failover');
+                        c._forceDisconnect();
+                        try { c.close(); } catch (e) {}
+                        return;
+                    }
                     try { c.send({ type: 'ping' }); } catch (e) {}
                     if (c._refreshStats) c._refreshStats();
                 } else if (c.peerConnection && (c.peerConnection.iceConnectionState === 'failed' || c.peerConnection.iceConnectionState === 'closed') && c._forceDisconnect) {
@@ -6654,7 +6883,7 @@
                     try { c.close(); } catch (e) {}
                 }
             });
-        }, 15000);
+        }, 10000);
 
         window.addEventListener('load', () => {
             fetchPublicBoards();
@@ -6665,9 +6894,9 @@
             }, 30000);
             setInterval(() => {
                 if (isHost && peer && publicCheck && publicCheck.checked) {
-                    publishPublicRoom();
+                    publishPublicRoom(true);
                 }
-            }, 15 * 60 * 1000);
+            }, PUBLIC_ROOM_HEARTBEAT_MS);
             if (urlRoom) {
                 const shouldRehost = wasRecentlyMyHostRoom(urlRoom);
                 setTimeout(() => connectRoom(urlRoom, false, false, shouldRehost), 100);
