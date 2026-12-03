@@ -5959,7 +5959,6 @@
                         activeOnDisconnectRef = null;
                     }
                     try {
-                        await dbOnDisconnect(roomRef).remove();
                         await dbSet(roomRef, buildPayload(sdkAuth.uid));
                     } catch (sdkErr) {
                         const errMsg = String(sdkErr && (sdkErr.code || sdkErr.message) || '');
@@ -5970,11 +5969,16 @@
                         }
                         throw sdkErr;
                     }
+                    try {
+                        await dbOnDisconnect(roomRef).remove();
+                        activeOnDisconnectRef = roomRef;
+                    } catch (odErr) {
+                        console.warn('[Firebase] RTDB onDisconnect failed:', odErr);
+                    }
                     if (opSeq !== publicRoomOpSeq || !isHost || !peer || !publicCheck || !publicCheck.checked) {
                         removePublicRoom(roomId, false);
                         return;
                     }
-                    activeOnDisconnectRef = roomRef;
                     currentPublishedRoomId = roomId;
                     if (!isHeartbeat) fetchPublicBoards();
                     return;
