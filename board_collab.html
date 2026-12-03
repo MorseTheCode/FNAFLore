@@ -839,8 +839,10 @@
             const btn = document.getElementById('btn-cloud-save');
             if (!btn) return;
             const localOnly = isBoardLocalOnly();
-            const signedIn = !!(window.collabIsSignedInAccount && window.collabIsSignedInAccount());
-            if (localOnly || !signedIn) {
+            const canCloudSave = window.collabCanSaveToCloud
+                ? !!window.collabCanSaveToCloud()
+                : !!(window.collabIsSignedInAccount && window.collabIsSignedInAccount());
+            if (localOnly || !canCloudSave) {
                 btn.textContent = 'Save (Local)';
                 btn.title = localOnly
                     ? 'Local-Only Board: Saves locally only (Firestore auto-save disabled)'
@@ -5137,7 +5139,32 @@
         let pendingPromotedBoardName = null;
         let activeCollabBoardId = null;
         let pendingPromotedBoardId = null;
+        let activeBoardOwnerUid = null;
+        let pendingPromotedOwnerUid = null;
+        let activeLiveWriteToken = null;
+        let pendingPromotedLiveWriteToken = null;
+        let activeLiveReadToken = null;
+        let pendingPromotedLiveReadToken = null;
+        let liveSnapshotReadyToken = null;
         let cloudOwnershipBlockedBoardId = null;
+
+        function generateSecureToken(prefix = 'tok_') {
+            const bytes = new Uint8Array(18);
+            if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
+                window.crypto.getRandomValues(bytes);
+            } else {
+                for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+            }
+            return prefix + Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+
+        function canSaveActiveBoardToCloud() {
+            if (window.collabIsGuest || isBoardLocalOnly()) return false;
+            if (isSignedInAccount() && !window.collabIsPromotedSession) return true;
+            if (isHost && !!activeBoardOwnerUid && !!activeLiveWriteToken && !!activeCollabCloudDocId) return true;
+            return false;
+        }
+        window.collabCanSaveToCloud = () => canSaveActiveBoardToCloud();
         const SB_MEDIA_CACHE_KEY = 'theory_board_sb_media_cache_v1';
         const cloudMediaUploadCache = new Map(); // hash -> { url, storagePath }
         try {
@@ -5233,15 +5260,76 @@
             });
         }
 
+        async function publishLiveSnapshotToFirestore(auth, ownerUid, boardId, boardName) {
+            if (!isHost || !peer || !activeLiveReadToken || !activeLiveWriteToken || !ownerUid || !ydoc) return false;
+            try {
+                if (!auth || !auth.idToken) auth = await ensureFirebaseAuth();
+                const yjsStateB64 = uint8ToBase64(Y.encodeStateAsUpdate(ydoc));
+                if (!yjsStateB64 || yjsStateB64.length > 900000) {
+                    liveSnapshotReadyToken = null;
+                    return false;
+                }
+                const snapBody = JSON.stringify({
+                    fields: {
+                        ownerUid: { stringValue: ownerUid },
+                        boardId: { stringValue: boardId },
+                        name: { stringValue: boardName || 'Board' },
+                        liveWriteToken: { stringValue: activeLiveWriteToken },
+                        yjsStateB64: { stringValue: yjsStateB64 },
+                        updatedAt: { integerValue: String(Date.now()) }
+                    }
+                });
+                const doPatch = (token) => fetch(`${FIRESTORE_BASE}/live_snapshots/${encodeURIComponent(activeLiveReadToken)}`, {
+                    method: 'PATCH',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Authorization: `Bearer ${token}`
+                    },
+                    body: snapBody
+                });
+                let res = await doPatch(auth.idToken);
+                if (res.status === 401) {
+                    auth = await ensureFirebaseAuth(true);
+                    res = await doPatch(auth.idToken);
+                }
+                if (res.ok) {
+                    liveSnapshotReadyToken = activeLiveReadToken;
+                    return true;
+                }
+                liveSnapshotReadyToken = null;
+            } catch (e) {
+                liveSnapshotReadyToken = null;
+            }
+            return false;
+        }
+
+        async function deleteLiveSnapshotFromFirestore(tokenToDelete) {
+            if (!tokenToDelete || !isSignedInAccount()) return;
+            try {
+                let auth = await ensureFirebaseAuth();
+                let res = await fetch(`${FIRESTORE_BASE}/live_snapshots/${encodeURIComponent(tokenToDelete)}`, {
+                    method: 'DELETE',
+                    headers: { Authorization: `Bearer ${auth.idToken}` }
+                });
+                if (res.status === 401) {
+                    auth = await ensureFirebaseAuth(true);
+                    await fetch(`${FIRESTORE_BASE}/live_snapshots/${encodeURIComponent(tokenToDelete)}`, {
+                        method: 'DELETE',
+                        headers: { Authorization: `Bearer ${auth.idToken}` }
+                    });
+                }
+            } catch (e) {}
+        }
+
         async function saveBoardToFirestore(manual = false) {
             if (window.collabIsGuest) return false;
-            if (window.collabIsPromotedSession) {
-                if (manual) {
-                    showAlert("You are temporarily hosting another user's board. Export it as JSON if you want to save a copy.");
+            const isOwnerAccount = isSignedInAccount() && !window.collabIsPromotedSession;
+            const isDelegatedHost = isHost && !!activeBoardOwnerUid && !!activeLiveWriteToken && !!activeCollabCloudDocId;
+            if (isBoardLocalOnly() || (!isOwnerAccount && !isDelegatedHost)) {
+                if (window.collabIsPromotedSession && manual) {
+                    showAlert("This board's original owner is not signed in to a cloud account. Export as JSON if you want to save a copy.");
+                    return false;
                 }
-                return false;
-            }
-            if (isBoardLocalOnly() || !isSignedInAccount()) {
                 saveState();
                 if (manual && cloudSaveBtn) {
                     cloudSaveBtn.textContent = 'Saved Local!';
@@ -5257,20 +5345,42 @@
                 return false;
             }
             const rawSnap = getCurrentBoardPayloadJson();
-            if (!manual && lastCloudSavedSnap.get(boardId) === rawSnap) return true;
+            const needsLiveSnapshot = isHost && peer && (!activeLiveReadToken || liveSnapshotReadyToken !== activeLiveReadToken);
+            if (!manual && lastCloudSavedSnap.get(boardId) === rawSnap && !needsLiveSnapshot) return true;
             if (cloudSaveBtn && manual) cloudSaveBtn.textContent = 'Saving...';
             try {
                 const snap = await getCloudSafeBoardPayloadJson();
                 let auth = await ensureFirebaseAuth();
-                const docId = `${auth.uid}_${boardId}`;
+                let ownerUid = null;
+                let docId = null;
+                let liveWriteTokenToStore = '';
+                const boardName = activeCollabBoardName || getActiveBoardName();
+
+                if (isOwnerAccount) {
+                    ownerUid = auth.uid;
+                    docId = `${auth.uid}_${boardId}`;
+                    if (isHost && peer) {
+                        activeBoardOwnerUid = auth.uid;
+                        activeCollabCloudDocId = docId;
+                        activeLiveWriteToken = activeLiveWriteToken || generateSecureToken('w_');
+                        activeLiveReadToken = activeLiveReadToken || generateSecureToken('r_');
+                        liveWriteTokenToStore = activeLiveWriteToken;
+                    }
+                } else {
+                    ownerUid = activeBoardOwnerUid;
+                    docId = activeCollabCloudDocId;
+                    liveWriteTokenToStore = activeLiveWriteToken;
+                }
+
                 const body = JSON.stringify({
                     fields: {
-                        ownerUid: { stringValue: auth.uid },
+                        ownerUid: { stringValue: ownerUid },
                         boardId: { stringValue: boardId },
-                        name: { stringValue: activeCollabBoardName || getActiveBoardName() },
+                        name: { stringValue: boardName },
                         payload: { stringValue: snap },
                         updatedAt: { integerValue: String(Date.now()) },
-                        sharedEdit: { booleanValue: true }
+                        lastHostUid: { stringValue: auth.uid },
+                        liveWriteToken: { stringValue: liveWriteTokenToStore }
                     }
                 });
                 const doPatch = (token) => fetch(`${FIRESTORE_BASE}/boards/${encodeURIComponent(docId)}`, {
@@ -5287,13 +5397,17 @@
                     res = await doPatch(auth.idToken);
                 }
                 if (!res.ok) throw new Error(`Firestore HTTP ${res.status}`);
-                if (activeCollabCloudDocId && activeCollabCloudDocId !== docId) {
+                if (isOwnerAccount && activeCollabCloudDocId && activeCollabCloudDocId !== docId) {
                     if (activeCollabCloudDocId.startsWith(auth.uid + '_')) {
                         await deleteFirestoreDocById(activeCollabCloudDocId, auth);
                     }
-                    activeCollabCloudDocId = null;
+                    activeCollabCloudDocId = docId;
+                }
+                if (isHost && peer && activeLiveReadToken && activeLiveWriteToken) {
+                    await publishLiveSnapshotToFirestore(auth, ownerUid, boardId, boardName);
                 }
                 lastCloudSavedSnap.set(boardId, rawSnap);
+                if (typeof updateCloudSaveButtonState === 'function') updateCloudSaveButtonState();
                 if (cloudSaveBtn && manual) {
                     cloudSaveBtn.textContent = 'Saved!';
                     setTimeout(() => { updateCloudSaveButtonState(); }, 1500);
@@ -5653,13 +5767,24 @@
         };
 
         async function syncHostBoardWithFirestoreOnConnect(isHostPromotion = false) {
-            if (!isHost || window.collabIsGuest || window.collabIsPromotedSession || isBoardLocalOnly() || !isSignedInAccount()) return;
+            const isOwnerAccount = isSignedInAccount() && !window.collabIsPromotedSession;
+            const isDelegatedHost = isHost && !!activeBoardOwnerUid && !!activeLiveWriteToken && !!activeCollabCloudDocId;
+            if (!isHost || window.collabIsGuest || isBoardLocalOnly() || (!isOwnerAccount && !isDelegatedHost)) return;
+            if (isDelegatedHost && !isOwnerAccount) {
+                await saveBoardToFirestore(false);
+                return;
+            }
             try {
                 let auth = await ensureFirebaseAuth();
                 const boardId = getActiveBoardId();
                 const currentRoomId = (roomInput && roomInput.value ? roomInput.value : '').trim().replace(/[^a-zA-Z0-9_-]/g, '-');
                 cloudOwnershipBlockedBoardId = null;
                 const myDocId = `${auth.uid}_${boardId}`;
+                activeBoardOwnerUid = auth.uid;
+                activeCollabCloudDocId = myDocId;
+                activeLiveWriteToken = activeLiveWriteToken || generateSecureToken('w_');
+                activeLiveReadToken = activeLiveReadToken || generateSecureToken('r_');
+                if (typeof updateCloudSaveButtonState === 'function') updateCloudSaveButtonState();
                 const doGet = (token) => fetch(`${FIRESTORE_BASE}/boards/${encodeURIComponent(myDocId)}`, {
                     headers: { Authorization: `Bearer ${token}` }
                 });
@@ -5754,7 +5879,9 @@
                     if (previousOwnerDocId.startsWith(auth.uid + '_')) {
                         await deleteFirestoreDocById(previousOwnerDocId, auth);
                     }
-                    if (activeCollabCloudDocId === previousOwnerDocId) activeCollabCloudDocId = null;
+                    if (activeCollabCloudDocId === previousOwnerDocId) activeCollabCloudDocId = myDocId;
+                } else if (liveSnapshotReadyToken !== activeLiveReadToken) {
+                    await saveBoardToFirestore(false);
                 }
             } catch (e) {}
         }
@@ -5810,6 +5937,7 @@
                 hostName: (nameInput.value || '').trim() || 'Anonymous',
                 hasPassword: !!hostPassword,
                 ownerUid: uid,
+                boardOwnerUid: activeBoardOwnerUid || '',
                 updatedAt: Date.now()
             });
             try {
@@ -6024,6 +6152,7 @@
             if (!peer && !window.collabIsGuest) {
                 loadRoomPrefForActiveBoard(true);
             } else if (isHost && peer) {
+                liveSnapshotReadyToken = null;
                 if (publicCheck && publicCheck.checked) publishPublicRoom();
                 syncHostBoardWithFirestoreOnConnect(false);
                 broadcastFailoverPlan();
@@ -6629,10 +6758,17 @@
             dataConns.set(conn.peer, conn);
             let sentInitialSync = false;
 
-            const sendInitialSyncIfHost = () => {
+            const sendInitialSyncIfHost = (forceWebRtc = false) => {
                 if (!ydoc || !isHost || sentInitialSync) return;
                 sentInitialSync = true;
                 window.collabSyncLocalToYjs();
+                if (!forceWebRtc && activeLiveReadToken && liveSnapshotReadyToken === activeLiveReadToken) {
+                    try {
+                        conn.send({ type: 'cloud-fast-sync', liveReadToken: activeLiveReadToken });
+                        console.info('[Collab] sent cloud-fast-sync token to', conn.peer);
+                        return;
+                    } catch (e) {}
+                }
                 sendYjsBytes(conn, 'yjs-sync', Y.encodeStateAsUpdate(ydoc));
             };
 
@@ -6763,6 +6899,9 @@
                         nextRoom: msg.nextRoomId,
                         wasPublic: !!msg.wasPublic,
                         cloudDocId: msg.cloudDocId || null,
+                        ownerUid: msg.ownerUid || null,
+                        liveWriteToken: msg.liveWriteToken || null,
+                        liveReadToken: msg.liveReadToken || null,
                         boardName: msg.boardName || null,
                         boardId: msg.boardId || null
                     });
@@ -6782,13 +6921,64 @@
                     const reason = msg.reason || (msg.type === 'banned' ? 'You were banned by the host.' : (msg.type === 'room-closed' ? 'The host stopped hosting this room.' : 'You were kicked by the host.'));
                     disconnectRoom();
                     showAlert(reason);
+                } else if (msg.type === 'cloud-fast-sync') {
+                    if (isHost || !ydoc || !msg.liveReadToken) return;
+                    (async () => {
+                        try {
+                            let auth = await ensureFirebaseAuth();
+                            const doGet = (token) => fetch(`${FIRESTORE_BASE}/live_snapshots/${encodeURIComponent(msg.liveReadToken)}`, {
+                                headers: { Authorization: `Bearer ${token}` }
+                            });
+                            let res = await doGet(auth.idToken);
+                            if (res.status === 401) {
+                                auth = await ensureFirebaseAuth(true);
+                                res = await doGet(auth.idToken);
+                            }
+                            if (!res.ok) throw new Error(`Snapshot HTTP ${res.status}`);
+                            const doc = await res.json();
+                            const b64 = doc && doc.fields && doc.fields.yjsStateB64 && doc.fields.yjsStateB64.stringValue;
+                            if (!b64 || !ydoc || !peer) throw new Error('Missing yjsStateB64');
+                            const u8 = base64ToUint8(b64);
+                            Y.applyUpdate(ydoc, u8, 'remote');
+                            hasInitialSync = true;
+                            console.info('[Collab] Loaded board fast from cloud snapshot, bytes:', u8.length);
+                            if (isConnReady(conn)) {
+                                try {
+                                    conn.send({
+                                        type: 'yjs-state-vector',
+                                        b64: uint8ToBase64(Y.encodeStateVector(ydoc))
+                                    });
+                                } catch (se) {}
+                            }
+                        } catch (err) {
+                            console.warn('[Collab] Cloud fast-sync failed, falling back to WebRTC:', err);
+                            if (isConnReady(conn)) {
+                                try { conn.send({ type: 'yjs-req-sync', forceWebRtc: true }); } catch (se) {}
+                            }
+                        }
+                    })();
+                } else if (msg.type === 'yjs-state-vector') {
+                    if (isHost && ydoc && msg.b64) {
+                        const pm = peerMeta.get(conn.peer);
+                        if (hostPassword && (!pm || !pm.authenticated)) return;
+                        try {
+                            const sv = base64ToUint8(msg.b64);
+                            const delta = Y.encodeStateAsUpdate(ydoc, sv);
+                            if (delta && delta.length > 2) {
+                                sendYjsBytes(conn, 'yjs-update', delta);
+                            }
+                        } catch (e) {
+                            sendInitialSyncIfHost(true);
+                        }
+                    }
                 } else if (msg.type === 'yjs-req-sync') {
                     if (isHost) {
                         const pm = peerMeta.get(conn.peer);
                         if (hostPassword && (!pm || !pm.authenticated)) return;
+                        if (msg.forceWebRtc) sentInitialSync = false;
                     }
                     console.info('[Collab] received yjs-req-sync from', conn.peer);
-                    sendInitialSyncIfHost();
+                    sendInitialSyncIfHost(!!msg.forceWebRtc);
                 } else if (msg.type === 'yjs-sync' || msg.type === 'yjs-update') {
                     if (isHost) {
                         const pm = peerMeta.get(conn.peer);
@@ -7025,6 +7215,13 @@
                 // Seed Yjs with current local board so joining guests receive it immediately
                 window.collabSyncLocalToYjs();
                 if (yUndoManager) yUndoManager.clear();
+                if (isSignedInAccount() && !window.collabIsPromotedSession && fbSdkAuth && fbSdkAuth.currentUser) {
+                    activeBoardOwnerUid = fbSdkAuth.currentUser.uid;
+                    activeCollabCloudDocId = `${activeBoardOwnerUid}_${getActiveBoardId()}`;
+                    activeLiveWriteToken = activeLiveWriteToken || generateSecureToken('w_');
+                    activeLiveReadToken = activeLiveReadToken || generateSecureToken('r_');
+                }
+                if (typeof updateCloudSaveButtonState === 'function') updateCloudSaveButtonState();
                 setCollabStatus('online');
                 if (publicCheck && publicCheck.checked) publishPublicRoom();
                 syncHostBoardWithFirestoreOnConnect(preserveLocalView);
@@ -7089,9 +7286,11 @@
             if (!isHost || !peer || !hostFailoverSeed) return;
             const eligible = getEligibleHostCandidates();
             const activeBoardId = activeCollabBoardId || getActiveBoardId();
+            const effectiveOwnerUid = activeBoardOwnerUid
+                || ((isSignedInAccount() && !window.collabIsPromotedSession && fbSdkAuth && fbSdkAuth.currentUser) ? fbSdkAuth.currentUser.uid : null);
             const cloudDocId = isBoardLocalOnly()
                 ? null
-                : (activeCollabCloudDocId || (fbAuthCache && fbAuthCache.uid ? `${fbAuthCache.uid}_${activeBoardId}` : null));
+                : (activeCollabCloudDocId || (effectiveOwnerUid ? `${effectiveOwnerUid}_${activeBoardId}` : null));
             const plan = {
                 type: 'failover-plan',
                 candidates: eligible.map((c, idx) => ({
@@ -7101,19 +7300,32 @@
                 })),
                 wasPublic: !!(publicCheck && publicCheck.checked),
                 cloudDocId,
+                ownerUid: effectiveOwnerUid || null,
+                liveWriteToken: isBoardLocalOnly() ? null : (activeLiveWriteToken || null),
+                liveReadToken: isBoardLocalOnly() ? null : (activeLiveReadToken || null),
                 boardName: activeCollabBoardName || getActiveBoardName(),
                 boardId: activeBoardId
             };
             broadcastMsg(plan);
         }
 
-        function promoteSelfToHost({ nextRoom, wasPublic, cloudDocId, boardName, boardId }) {
+        function promoteSelfToHost({ nextRoom, wasPublic, cloudDocId, ownerUid, liveWriteToken, liveReadToken, boardName, boardId }) {
             pendingPromotedCloudDocId = cloudDocId || null;
+            pendingPromotedOwnerUid = ownerUid || null;
+            pendingPromotedLiveWriteToken = liveWriteToken || null;
+            pendingPromotedLiveReadToken = liveReadToken || null;
             pendingPromotedBoardName = boardName || null;
             pendingPromotedBoardId = boardId || null;
             disconnectRoom(true);
             activeCollabCloudDocId = pendingPromotedCloudDocId;
             pendingPromotedCloudDocId = null;
+            activeBoardOwnerUid = pendingPromotedOwnerUid;
+            pendingPromotedOwnerUid = null;
+            activeLiveWriteToken = pendingPromotedLiveWriteToken;
+            pendingPromotedLiveWriteToken = null;
+            activeLiveReadToken = pendingPromotedLiveReadToken;
+            pendingPromotedLiveReadToken = null;
+            liveSnapshotReadyToken = null;
             activeCollabBoardName = pendingPromotedBoardName;
             pendingPromotedBoardName = null;
             activeCollabBoardId = pendingPromotedBoardId;
@@ -7135,6 +7347,7 @@
                     sel.selectedOptions[0].textContent = activeCollabBoardName;
                 }
             }
+            if (typeof updateCloudSaveButtonState === 'function') updateCloudSaveButtonState();
             if (nextRoom) {
                 roomInput.value = nextRoom;
                 if (publicCheck) publicCheck.checked = !!wasPublic;
@@ -7165,6 +7378,9 @@
                     nextRoom: target.roomId,
                     wasPublic: !!plan.wasPublic,
                     cloudDocId: plan.cloudDocId || null,
+                    ownerUid: plan.ownerUid || null,
+                    liveWriteToken: plan.liveWriteToken || null,
+                    liveReadToken: plan.liveReadToken || null,
                     boardName: plan.boardName || null,
                     boardId: plan.boardId || null
                 });
@@ -7196,15 +7412,27 @@
             const nextRoomId = 'fnaf-' + Math.random().toString(36).slice(2, 7);
             const wasPublic = !!(publicCheck && publicCheck.checked);
             const activeBoardId = getActiveBoardId();
+            const effectiveOwnerUid = activeBoardOwnerUid
+                || ((isSignedInAccount() && !window.collabIsPromotedSession && fbSdkAuth && fbSdkAuth.currentUser) ? fbSdkAuth.currentUser.uid : null);
             const cloudDocId = isBoardLocalOnly()
                 ? null
-                : (activeCollabCloudDocId || (fbAuthCache && fbAuthCache.uid ? `${fbAuthCache.uid}_${activeBoardId}` : null));
+                : (activeCollabCloudDocId || (effectiveOwnerUid ? `${effectiveOwnerUid}_${activeBoardId}` : null));
             const boardName = activeCollabBoardName || getActiveBoardName();
             const oldPublishedRoom = currentPublishedRoomId || (wasPublic && roomInput ? roomInput.value.trim().replace(/[^a-zA-Z0-9_-]/g, '-') : null);
             const bestConn = dataConns.get(bestPid);
             if (bestConn && isConnReady(bestConn)) {
                 try {
-                    bestConn.send({ type: 'promote-host', nextRoomId, wasPublic, cloudDocId, boardName, boardId: activeBoardId });
+                    bestConn.send({
+                        type: 'promote-host',
+                        nextRoomId,
+                        wasPublic,
+                        cloudDocId,
+                        ownerUid: effectiveOwnerUid || null,
+                        liveWriteToken: isBoardLocalOnly() ? null : (activeLiveWriteToken || null),
+                        liveReadToken: isBoardLocalOnly() ? null : (activeLiveReadToken || null),
+                        boardName,
+                        boardId: activeBoardId
+                    });
                 } catch (e) {}
             }
             dataConns.forEach((c, pid) => {
@@ -7226,9 +7454,13 @@
                 return;
             }
             const roomToRemove = currentPublishedRoomId || (publicCheck && publicCheck.checked && roomInput ? roomInput.value.trim().replace(/[^a-zA-Z0-9_-]/g, '-') : null);
+            const liveTokenToDelete = activeLiveReadToken;
             broadcastMsg({ type: 'room-closed', reason: 'The host stopped hosting this room.' });
             if (roomToRemove) {
                 await removePublicRoom(roomToRemove, false);
+            }
+            if (liveTokenToDelete) {
+                await deleteLiveSnapshotFromFirestore(liveTokenToDelete);
             }
             setTimeout(() => {
                 disconnectRoom();
@@ -7242,12 +7474,17 @@
                 activeCollabCloudDocId = null;
                 activeCollabBoardName = null;
                 activeCollabBoardId = null;
+                activeBoardOwnerUid = null;
+                activeLiveWriteToken = null;
+                activeLiveReadToken = null;
+                liveSnapshotReadyToken = null;
                 cloudOwnershipBlockedBoardId = null;
                 window.collabIsPromotedSession = false;
                 latestFailoverPlan = null;
                 if (activeFailoverRecovery && activeFailoverRecovery.timer) clearTimeout(activeFailoverRecovery.timer);
                 activeFailoverRecovery = null;
                 clearPendingCloudConflict();
+                if (typeof updateCloudSaveButtonState === 'function') updateCloudSaveButtonState();
             }
             const wasGuest = !isHost && !!peer;
             const wasHost = isHost && !!peer;
