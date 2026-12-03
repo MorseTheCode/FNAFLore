@@ -229,6 +229,14 @@
                 HUB
             </a>
             <h1 class="text-base font-bold mono text-green-400 tracking-wider filter drop-shadow-md" style="pointer-events: none;">THEORY_BOARD_OS <span class="text-[10px] text-cyan-400 border border-cyan-800 bg-cyan-950/60 px-1.5 py-0.5 rounded align-middle">P2P</span></h1>
+            <div id="auth-header-controls" class="inline-flex items-center gap-1.5" style="pointer-events: auto;">
+                <button id="btn-open-auth" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-zinc-900/90 hover:bg-zinc-800 border border-cyan-700/80 text-cyan-300 hover:text-cyan-200 text-[11px] mono font-bold shadow transition-colors" title="Sign in or create an account to sync boards to the cloud">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+                    <span id="auth-header-label">Sign In</span>
+                </button>
+                <button id="btn-sync-cloud-boards" class="hidden inline-flex items-center gap-1 px-2 py-1 rounded-md bg-zinc-900/90 hover:bg-zinc-800 border border-emerald-700/80 text-emerald-300 hover:text-emerald-200 text-[11px] mono font-bold shadow transition-colors" title="Load &amp; sync your saved cloud boards from Firestore">Sync</button>
+                <button id="btn-sign-out" class="hidden inline-flex items-center gap-1 px-2 py-1 rounded-md bg-zinc-900/90 hover:bg-red-950/80 border border-zinc-700 hover:border-red-700 text-zinc-300 hover:text-red-300 text-[11px] mono shadow transition-colors" title="Sign out of your account">Sign Out</button>
+            </div>
         </div>
         <div class="flex flex-wrap items-center gap-1.5 mt-7">
             <div class="inline-flex items-center gap-1 bg-zinc-900/90 border border-zinc-700/80 rounded-lg px-2 py-1 backdrop-blur-md shadow-lg" style="pointer-events: auto;">
@@ -544,6 +552,71 @@
         </div>
     </div>
 
+    <!-- Account Authentication Modal -->
+    <div id="auth-modal" style="display: none;" class="fixed inset-0 bg-black/75 z-[10050] flex items-center justify-center backdrop-blur-sm">
+        <div class="bg-zinc-900 border border-zinc-700 rounded-xl w-[400px] max-w-[92vw] flex flex-col shadow-2xl overflow-hidden">
+            <div class="p-4 border-b border-zinc-800 flex items-center justify-between bg-zinc-950/60">
+                <h3 id="auth-modal-title" class="text-sm font-bold text-cyan-400 mono">SIGN IN</h3>
+                <button id="btn-close-auth-modal" type="button" class="text-zinc-400 hover:text-white text-xl leading-none px-1">&times;</button>
+            </div>
+            <div class="p-4 space-y-3">
+                <div id="auth-tabs" class="grid grid-cols-2 gap-1.5 bg-zinc-950/80 p-1 rounded-lg border border-zinc-800">
+                    <button id="btn-auth-tab-signin" type="button" class="py-1.5 rounded text-xs mono font-bold bg-zinc-800 text-cyan-300 border border-cyan-700/60 transition-colors">Sign In</button>
+                    <button id="btn-auth-tab-register" type="button" class="py-1.5 rounded text-xs mono font-bold text-zinc-400 hover:text-zinc-200 border border-transparent transition-colors">Register</button>
+                </div>
+
+                <div id="auth-feedback" class="hidden text-xs px-3 py-2 rounded-lg border leading-relaxed"></div>
+
+                <form id="auth-form" class="space-y-3">
+                    <div id="auth-name-wrap" class="hidden space-y-1">
+                        <label for="auth-name-input" class="block text-[11px] mono text-zinc-400">Display Name</label>
+                        <input id="auth-name-input" type="text" maxlength="40" autocomplete="name" class="w-full bg-zinc-800 text-zinc-100 text-xs mono rounded-lg px-3 py-2 border border-zinc-700 focus:border-cyan-500 outline-none" placeholder="Your Theorist Name">
+                    </div>
+
+                    <div class="space-y-1">
+                        <label for="auth-email-input" class="block text-[11px] mono text-zinc-400">Email</label>
+                        <input id="auth-email-input" type="email" required autocomplete="email" class="w-full bg-zinc-800 text-zinc-100 text-xs mono rounded-lg px-3 py-2 border border-zinc-700 focus:border-cyan-500 outline-none" placeholder="you@example.com">
+                    </div>
+
+                    <div id="auth-password-wrap" class="space-y-1">
+                        <div class="flex items-center justify-between">
+                            <label for="auth-password-input" class="block text-[11px] mono text-zinc-400">Password</label>
+                            <button id="btn-auth-forgot" type="button" class="text-[11px] mono text-cyan-400 hover:text-cyan-300 hover:underline">Forgot password?</button>
+                        </div>
+                        <input id="auth-password-input" type="password" minlength="6" autocomplete="current-password" class="w-full bg-zinc-800 text-zinc-100 text-xs mono rounded-lg px-3 py-2 border border-zinc-700 focus:border-cyan-500 outline-none" placeholder="At least 6 characters">
+                    </div>
+
+                    <div id="auth-confirm-wrap" class="hidden space-y-1">
+                        <label for="auth-confirm-input" class="block text-[11px] mono text-zinc-400">Confirm Password</label>
+                        <input id="auth-confirm-input" type="password" minlength="6" autocomplete="new-password" class="w-full bg-zinc-800 text-zinc-100 text-xs mono rounded-lg px-3 py-2 border border-zinc-700 focus:border-cyan-500 outline-none" placeholder="Repeat your password">
+                    </div>
+
+                    <div class="flex items-center justify-between gap-2 pt-1">
+                        <button id="btn-auth-back-signin" type="button" class="hidden text-xs mono text-zinc-400 hover:text-cyan-300 hover:underline">&larr; Back to Sign In</button>
+                        <button id="btn-auth-submit" type="submit" class="w-full py-2 px-3 rounded-lg bg-cyan-800/80 hover:bg-cyan-700 border border-cyan-600 text-cyan-100 text-xs mono font-bold transition-colors">Sign In</button>
+                    </div>
+                </form>
+
+                <div id="auth-divider" class="flex items-center gap-2 py-0.5">
+                    <div class="h-px flex-1 bg-zinc-800"></div>
+                    <span class="text-[10px] mono uppercase text-zinc-500">or</span>
+                    <div class="h-px flex-1 bg-zinc-800"></div>
+                </div>
+
+                <button id="btn-auth-google" type="button" class="w-full py-2 px-3 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 text-zinc-100 text-xs mono font-bold flex items-center justify-center gap-2 transition-colors">
+                    <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">
+                        <path fill="#EA4335" d="M12 10.2v3.9h5.5c-.24 1.26-.96 2.33-2.04 3.04l3.3 2.56c1.92-1.77 3.04-4.38 3.04-7.48 0-.72-.06-1.42-.19-2.09H12z"/>
+                        <path fill="#4285F4" d="M21.8 12.22c0-.72-.06-1.42-.19-2.09H12v3.9h5.5c-.24 1.26-.96 2.33-2.04 3.04l3.3 2.56c1.92-1.77 3.04-4.38 3.04-7.48z"/>
+                        <path fill="#FBBC05" d="M5.27 14.29A5.97 5.97 0 0 1 4.95 12c0-.8.14-1.57.32-2.29L1.97 7.15A9.97 9.97 0 0 0 1 12c0 1.61.39 3.13 1.07 4.49l3.2-2.2z"/>
+                        <path fill="#34A853" d="M12 22c2.7 0 4.96-.89 6.62-2.42l-3.3-2.56c-.91.61-2.08.97-3.32.97-2.56 0-4.73-1.73-5.51-4.06l-3.28 2.54C4.86 19.72 8.17 22 12 22z"/>
+                        <path fill="#EA4335" d="M12 6.01c1.47 0 2.79.51 3.83 1.5l2.87-2.87C16.95 3.01 14.7 2 12 2 8.17 2 4.86 4.28 3.21 7.53l3.28 2.54C7.27 7.74 9.44 6.01 12 6.01z"/>
+                    </svg>
+                    <span>Continue with Google</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- Sidebar -->
     <div id="sidebar-navigator">
         <div class="p-4 border-b border-zinc-700 flex justify-between items-center bg-zinc-800">
@@ -766,9 +839,12 @@
             const btn = document.getElementById('btn-cloud-save');
             if (!btn) return;
             const localOnly = isBoardLocalOnly();
-            if (localOnly) {
+            const signedIn = !!(window.collabIsSignedInAccount && window.collabIsSignedInAccount());
+            if (localOnly || !signedIn) {
                 btn.textContent = 'Save (Local)';
-                btn.title = 'Local-Only Board: Saves locally only (Firestore auto-save disabled)';
+                btn.title = localOnly
+                    ? 'Local-Only Board: Saves locally only (Firestore auto-save disabled)'
+                    : 'Not signed in: Saves locally in browser & JSON export only. Sign in to save to cloud.';
                 btn.classList.remove('text-emerald-400', 'hover:text-emerald-300');
                 btn.classList.add('text-amber-400', 'hover:text-amber-300');
             } else {
@@ -4201,7 +4277,7 @@
         import * as Y from 'https://esm.sh/yjs@13.6.19';
         import { Peer } from 'https://esm.sh/peerjs@1.5.4';
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
-        import { getAuth, signInAnonymously } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+        import { getAuth, signInAnonymously, GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, updateProfile, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
         import { getDatabase, ref as dbRef, set as dbSet, remove as dbRemove, onDisconnect as dbOnDisconnect, onValue as dbOnValue } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js';
 
         function hslToHex(h, s, l) {
@@ -4421,6 +4497,8 @@
         try {
             fbApp = initializeApp({
                 apiKey: FIREBASE_API_KEY,
+                authDomain: 'fnaf-theory-board.firebaseapp.com',
+                projectId: 'fnaf-theory-board',
                 databaseURL: FIREBASE_DB_URL
             }, 'fnaf-rtdb-presence');
             fbSdkAuth = getAuth(fbApp);
@@ -4459,6 +4537,302 @@
             })();
             return rtdbSdkAuthInFlight;
         }
+
+        function isSignedInAccount() {
+            return !!(fbSdkAuth && fbSdkAuth.currentUser && !fbSdkAuth.currentUser.isAnonymous);
+        }
+        window.collabIsSignedInAccount = () => isSignedInAccount();
+        if (typeof updateCloudSaveButtonState === 'function') updateCloudSaveButtonState();
+
+        const authModal = document.getElementById('auth-modal');
+        const authModalTitle = document.getElementById('auth-modal-title');
+        const closeAuthModalBtn = document.getElementById('btn-close-auth-modal');
+        const authTabs = document.getElementById('auth-tabs');
+        const authTabSigninBtn = document.getElementById('btn-auth-tab-signin');
+        const authTabRegisterBtn = document.getElementById('btn-auth-tab-register');
+        const authFeedback = document.getElementById('auth-feedback');
+        const authForm = document.getElementById('auth-form');
+        const authNameWrap = document.getElementById('auth-name-wrap');
+        const authNameInput = document.getElementById('auth-name-input');
+        const authEmailInput = document.getElementById('auth-email-input');
+        const authPasswordWrap = document.getElementById('auth-password-wrap');
+        const authPasswordInput = document.getElementById('auth-password-input');
+        const authConfirmWrap = document.getElementById('auth-confirm-wrap');
+        const authConfirmInput = document.getElementById('auth-confirm-input');
+        const authForgotBtn = document.getElementById('btn-auth-forgot');
+        const authBackSigninBtn = document.getElementById('btn-auth-back-signin');
+        const authSubmitBtn = document.getElementById('btn-auth-submit');
+        const authDivider = document.getElementById('auth-divider');
+        const authGoogleBtn = document.getElementById('btn-auth-google');
+        const openAuthBtn = document.getElementById('btn-open-auth');
+        const authHeaderLabel = document.getElementById('auth-header-label');
+        const syncCloudBoardsBtn = document.getElementById('btn-sync-cloud-boards');
+        const signOutBtn = document.getElementById('btn-sign-out');
+
+        let authModalMode = 'signin';
+        let authSubmitting = false;
+        let lastSyncedAccountUid = null;
+
+        function formatFirebaseAuthError(err) {
+            const code = (err && err.code) || '';
+            switch (code) {
+                case 'auth/invalid-credential':
+                case 'auth/wrong-password':
+                    return 'Incorrect email or password.';
+                case 'auth/user-not-found':
+                    return 'No account found with that email.';
+                case 'auth/email-already-in-use':
+                    return 'An account with this email already exists.';
+                case 'auth/weak-password':
+                    return 'Password must be at least 6 characters.';
+                case 'auth/invalid-email':
+                    return 'Please enter a valid email address.';
+                case 'auth/popup-closed-by-user':
+                    return 'Google sign-in popup was closed before completing.';
+                case 'auth/popup-blocked':
+                    return 'Popup was blocked by your browser. Allow popups for this site and try again.';
+                case 'auth/unauthorized-domain':
+                    return 'This domain is not authorized in Firebase Console -> Authentication -> Settings -> Authorized domains.';
+                case 'auth/operation-not-allowed':
+                    return 'This sign-in provider is not enabled yet in Firebase Console -> Authentication -> Sign-in method.';
+                case 'auth/too-many-requests':
+                    return 'Too many attempts. Please wait a moment and try again.';
+                default:
+                    return (err && err.message) ? err.message : 'Authentication failed.';
+            }
+        }
+
+        function showAuthFeedback(msg, kind = 'error') {
+            if (!authFeedback) return;
+            if (!msg) {
+                authFeedback.textContent = '';
+                authFeedback.className = 'hidden text-xs px-3 py-2 rounded-lg border leading-relaxed';
+                return;
+            }
+            const styles = kind === 'success'
+                ? 'text-xs px-3 py-2 rounded-lg border leading-relaxed bg-emerald-950/70 border-emerald-700 text-emerald-300'
+                : (kind === 'info'
+                    ? 'text-xs px-3 py-2 rounded-lg border leading-relaxed bg-cyan-950/70 border-cyan-700 text-cyan-200'
+                    : 'text-xs px-3 py-2 rounded-lg border leading-relaxed bg-red-950/70 border-red-700 text-red-300');
+            authFeedback.className = styles;
+            authFeedback.textContent = msg;
+        }
+
+        function setAuthModalMode(mode) {
+            authModalMode = mode;
+            showAuthFeedback('');
+            const isRegister = mode === 'register';
+            const isReset = mode === 'reset';
+            if (authModalTitle) {
+                authModalTitle.textContent = isRegister ? 'CREATE ACCOUNT' : (isReset ? 'RESET PASSWORD' : 'SIGN IN');
+            }
+            if (authTabs) authTabs.classList.toggle('hidden', isReset);
+            if (authNameWrap) authNameWrap.classList.toggle('hidden', !isRegister);
+            if (authPasswordWrap) authPasswordWrap.classList.toggle('hidden', isReset);
+            if (authConfirmWrap) authConfirmWrap.classList.toggle('hidden', !isRegister);
+            if (authForgotBtn) authForgotBtn.classList.toggle('hidden', mode !== 'signin');
+            if (authBackSigninBtn) authBackSigninBtn.classList.toggle('hidden', !isReset);
+            if (authDivider) authDivider.classList.toggle('hidden', isReset);
+            if (authGoogleBtn) authGoogleBtn.classList.toggle('hidden', isReset);
+
+            if (authPasswordInput) {
+                authPasswordInput.required = !isReset;
+                authPasswordInput.autocomplete = isRegister ? 'new-password' : 'current-password';
+            }
+            if (authConfirmInput) {
+                authConfirmInput.required = isRegister;
+            }
+            if (authSubmitBtn) {
+                authSubmitBtn.textContent = isRegister ? 'Create Account' : (isReset ? 'Send Reset Email' : 'Sign In');
+                authSubmitBtn.className = isReset
+                    ? 'px-4 py-2 rounded-lg bg-cyan-800/80 hover:bg-cyan-700 border border-cyan-600 text-cyan-100 text-xs mono font-bold transition-colors ml-auto'
+                    : 'w-full py-2 px-3 rounded-lg bg-cyan-800/80 hover:bg-cyan-700 border border-cyan-600 text-cyan-100 text-xs mono font-bold transition-colors';
+            }
+            if (authTabSigninBtn && authTabRegisterBtn) {
+                const activeCls = 'py-1.5 rounded text-xs mono font-bold bg-zinc-800 text-cyan-300 border border-cyan-700/60 transition-colors';
+                const inactiveCls = 'py-1.5 rounded text-xs mono font-bold text-zinc-400 hover:text-zinc-200 border border-transparent transition-colors';
+                authTabSigninBtn.className = mode === 'signin' ? activeCls : inactiveCls;
+                authTabRegisterBtn.className = isRegister ? activeCls : inactiveCls;
+            }
+        }
+
+        function openAuthModal(mode = 'signin', notice = '') {
+            if (!authModal) return;
+            if (!fbSdkAuth) {
+                showAlert('Firebase Authentication SDK could not initialize (check internet connection).');
+                return;
+            }
+            setAuthModalMode(mode);
+            if (notice) showAuthFeedback(notice, 'info');
+            if (authPasswordInput) authPasswordInput.value = '';
+            if (authConfirmInput) authConfirmInput.value = '';
+            authModal.style.display = 'flex';
+            setTimeout(() => {
+                if (mode === 'register' && authNameInput && !authNameInput.value.trim()) {
+                    authNameInput.focus();
+                } else if (authEmailInput) {
+                    authEmailInput.focus();
+                }
+            }, 20);
+        }
+
+        function closeAuthModal() {
+            if (!authModal) return;
+            authModal.style.display = 'none';
+            showAuthFeedback('');
+        }
+
+        if (openAuthBtn) {
+            openAuthBtn.addEventListener('click', () => {
+                if (isSignedInAccount()) {
+                    const u = fbSdkAuth.currentUser;
+                    openAuthModal('signin', `Signed in as ${u.email || u.displayName || 'Account'}. You can switch accounts below or use Sign Out in the top bar.`);
+                } else {
+                    openAuthModal('signin');
+                }
+            });
+        }
+        if (closeAuthModalBtn) closeAuthModalBtn.addEventListener('click', closeAuthModal);
+        if (authModal) {
+            authModal.addEventListener('click', (e) => {
+                if (e.target === authModal) closeAuthModal();
+            });
+        }
+        if (authTabSigninBtn) authTabSigninBtn.addEventListener('click', () => setAuthModalMode('signin'));
+        if (authTabRegisterBtn) authTabRegisterBtn.addEventListener('click', () => setAuthModalMode('register'));
+        if (authForgotBtn) authForgotBtn.addEventListener('click', () => setAuthModalMode('reset'));
+        if (authBackSigninBtn) authBackSigninBtn.addEventListener('click', () => setAuthModalMode('signin'));
+
+        if (authForm) {
+            authForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                if (authSubmitting || !fbSdkAuth) return;
+                const email = (authEmailInput ? authEmailInput.value : '').trim();
+                const password = authPasswordInput ? authPasswordInput.value : '';
+                const confirmPw = authConfirmInput ? authConfirmInput.value : '';
+                const displayName = (authNameInput ? authNameInput.value : '').trim();
+
+                if (!email) {
+                    showAuthFeedback('Please enter your email address.');
+                    return;
+                }
+                if (authModalMode !== 'reset' && password.length < 6) {
+                    showAuthFeedback('Password must be at least 6 characters.');
+                    return;
+                }
+                if (authModalMode === 'register' && password !== confirmPw) {
+                    showAuthFeedback('Passwords do not match.');
+                    return;
+                }
+
+                authSubmitting = true;
+                if (authSubmitBtn) authSubmitBtn.disabled = true;
+                showAuthFeedback('');
+                try {
+                    if (authModalMode === 'signin') {
+                        await signInWithEmailAndPassword(fbSdkAuth, email, password);
+                        closeAuthModal();
+                    } else if (authModalMode === 'register') {
+                        const cred = await createUserWithEmailAndPassword(fbSdkAuth, email, password);
+                        if (displayName && cred && cred.user) {
+                            try { await updateProfile(cred.user, { displayName }); } catch (pe) {}
+                            if (nameInput && (!nameInput.value.trim() || /^Theorist-\d+$/.test(nameInput.value.trim()))) {
+                                nameInput.value = displayName;
+                                try { localStorage.setItem('theory_board_peer_name', displayName); } catch (le) {}
+                            }
+                            if (authHeaderLabel) authHeaderLabel.textContent = displayName;
+                        }
+                        closeAuthModal();
+                    } else if (authModalMode === 'reset') {
+                        await sendPasswordResetEmail(fbSdkAuth, email);
+                        showAuthFeedback('Password reset email sent! Check your inbox and spam folder.', 'success');
+                    }
+                } catch (err) {
+                    showAuthFeedback(formatFirebaseAuthError(err), 'error');
+                } finally {
+                    authSubmitting = false;
+                    if (authSubmitBtn) authSubmitBtn.disabled = false;
+                }
+            });
+        }
+
+        if (authGoogleBtn) {
+            authGoogleBtn.addEventListener('click', async () => {
+                if (authSubmitting || !fbSdkAuth) return;
+                authSubmitting = true;
+                authGoogleBtn.disabled = true;
+                showAuthFeedback('');
+                try {
+                    const provider = new GoogleAuthProvider();
+                    provider.setCustomParameters({ prompt: 'select_account' });
+                    await signInWithPopup(fbSdkAuth, provider);
+                    closeAuthModal();
+                } catch (err) {
+                    showAuthFeedback(formatFirebaseAuthError(err), 'error');
+                } finally {
+                    authSubmitting = false;
+                    authGoogleBtn.disabled = false;
+                }
+            });
+        }
+
+        if (signOutBtn) {
+            signOutBtn.addEventListener('click', async () => {
+                if (!fbSdkAuth) return;
+                try {
+                    await signOut(fbSdkAuth);
+                    rtdbSdkUid = null;
+                    rtdbSdkToken = null;
+                    lastCloudSavedSnap.clear();
+                    lastSyncedAccountUid = null;
+                    if (viewLocalCopyBtn) viewLocalCopyBtn.classList.add('hidden');
+                } catch (err) {
+                    showAlert('Could not sign out: ' + formatFirebaseAuthError(err));
+                }
+            });
+        }
+
+        if (syncCloudBoardsBtn) {
+            syncCloudBoardsBtn.addEventListener('click', () => {
+                if (typeof loadAllUserBoardsFromFirestore === 'function') {
+                    loadAllUserBoardsFromFirestore(true);
+                }
+            });
+        }
+
+        if (fbSdkAuth) {
+            onAuthStateChanged(fbSdkAuth, async (user) => {
+                const signedIn = !!(user && !user.isAnonymous);
+                if (authHeaderLabel) {
+                    const label = signedIn ? (user.displayName || user.email || 'Account') : 'Sign In';
+                    authHeaderLabel.textContent = label.length > 20 ? (label.slice(0, 18) + '...') : label;
+                }
+                if (openAuthBtn) {
+                    openAuthBtn.title = signedIn ? `Signed in as ${user.email || user.displayName || user.uid}` : 'Sign in or create an account to sync boards to the cloud';
+                }
+                if (syncCloudBoardsBtn) syncCloudBoardsBtn.classList.toggle('hidden', !signedIn);
+                if (signOutBtn) signOutBtn.classList.toggle('hidden', !signedIn);
+                if (typeof updateCloudSaveButtonState === 'function') updateCloudSaveButtonState();
+
+                if (signedIn) {
+                    rtdbSdkUid = user.uid;
+                    try { rtdbSdkToken = await user.getIdToken(); } catch (e) {}
+                    if (user.displayName && nameInput && (!nameInput.value.trim() || /^Theorist-\d+$/.test(nameInput.value.trim()))) {
+                        nameInput.value = user.displayName;
+                        try { localStorage.setItem('theory_board_peer_name', user.displayName); } catch (e) {}
+                    }
+                    if (lastSyncedAccountUid !== user.uid) {
+                        lastSyncedAccountUid = user.uid;
+                        if (typeof loadAllUserBoardsFromFirestore === 'function') {
+                            loadAllUserBoardsFromFirestore(false);
+                        }
+                    }
+                } else {
+                    lastSyncedAccountUid = null;
+                }
+            });
+        }
+
         const FB_AUTH_KEY = 'theory_board_fb_auth_v1';
         let fbAuthCache = null;
         try {
@@ -4468,6 +4842,19 @@
 
         let fbAuthInFlight = null;
         async function ensureFirebaseAuth(forceRefresh = false) {
+            if (isSignedInAccount()) {
+                const user = fbSdkAuth.currentUser;
+                const idToken = await user.getIdToken(forceRefresh);
+                rtdbSdkUid = user.uid;
+                rtdbSdkToken = idToken;
+                return {
+                    uid: user.uid,
+                    idToken,
+                    isAnonymous: false,
+                    email: user.email || '',
+                    displayName: user.displayName || ''
+                };
+            }
             const now = Date.now();
             if (!forceRefresh && fbAuthCache && fbAuthCache.idToken && fbAuthCache.uid && fbAuthCache.expiresAt && now < fbAuthCache.expiresAt - 60000) {
                 return fbAuthCache;
@@ -4590,32 +4977,103 @@
             return sbAuthInFlight;
         }
 
+        async function computeFileContentHash(file) {
+            const buf = await file.arrayBuffer();
+            if (window.crypto && window.crypto.subtle && typeof window.crypto.subtle.digest === 'function') {
+                const digest = await window.crypto.subtle.digest('SHA-256', buf);
+                return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('');
+            }
+            const bytes = new Uint8Array(buf);
+            let h1 = 0x811c9dc5;
+            let h2 = 0x811c9dc5;
+            for (let i = 0; i < bytes.length; i++) {
+                const b = bytes[i];
+                h1 ^= b;
+                h1 = Math.imul(h1, 0x01000193);
+                h2 ^= (b ^ ((i * 31) & 0xff));
+                h2 = Math.imul(h2, 0x01000193);
+            }
+            return `${bytes.length.toString(16)}_${(h1 >>> 0).toString(16).padStart(8, '0')}${(h2 >>> 0).toString(16).padStart(8, '0')}`;
+        }
+
+        async function publicObjectExists(objectPath) {
+            try {
+                const res = await fetch(`${SUPABASE_URL}/storage/v1/object/public/${SUPABASE_BUCKET}/${objectPath}`, {
+                    method: 'HEAD'
+                });
+                return res.ok;
+            } catch (e) {
+                return false;
+            }
+        }
+
         window.uploadMediaToSupabase = async function(file) {
             if (!file) return null;
+            const rawExt = ((file.name || '').split('.').pop() || '').replace(/[^a-zA-Z0-9]/g, '').toLowerCase()
+                || (file.type && file.type.split('/')[1] ? file.type.split('/')[1].replace(/[^a-zA-Z0-9]/g, '').toLowerCase() : 'bin');
+            const safeExt = (rawExt === 'jpeg' ? 'jpg' : rawExt) || 'bin';
+            const contentHash = await computeFileContentHash(file);
+            const shaCacheKey = `sha_${contentHash}.${safeExt}`;
+            const cachedHit = typeof cloudMediaUploadCache !== 'undefined' ? cloudMediaUploadCache.get(shaCacheKey) : null;
+            if (cachedHit && cachedHit.url) {
+                return cachedHit;
+            }
+
+            const cacheAndReturn = (objectPath) => {
+                const result = {
+                    url: `${SUPABASE_URL}/storage/v1/object/public/${SUPABASE_BUCKET}/${objectPath}`,
+                    storagePath: objectPath
+                };
+                if (typeof cloudMediaUploadCache !== 'undefined') {
+                    cloudMediaUploadCache.set(shaCacheKey, result);
+                    if (typeof persistCloudMediaCache === 'function') persistCloudMediaCache();
+                }
+                return result;
+            };
+
+            const sharedPath = `shared/${contentHash}.${safeExt}`;
+            if (await publicObjectExists(sharedPath)) {
+                return cacheAndReturn(sharedPath);
+            }
+
             let auth = await ensureSupabaseAuth();
-            const safeExt = ((file.name || '').split('.').pop() || '').replace(/[^a-zA-Z0-9]/g, '').toLowerCase() || (file.type && file.type.split('/')[1] ? file.type.split('/')[1].replace(/[^a-zA-Z0-9]/g, '') : 'bin');
-            const objectPath = `${auth.uid}/${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${safeExt}`;
-            const doUpload = async (token, path) => fetch(`${SUPABASE_URL}/storage/v1/object/${SUPABASE_BUCKET}/${path}`, {
+            const doUpload = async (token, path, upsert = false) => fetch(`${SUPABASE_URL}/storage/v1/object/${SUPABASE_BUCKET}/${path}`, {
                 method: 'POST',
                 headers: {
                     apikey: SUPABASE_KEY,
                     Authorization: `Bearer ${token}`,
                     'Content-Type': file.type || 'application/octet-stream',
-                    'x-upsert': 'true'
+                    'x-upsert': upsert ? 'true' : 'false'
                 },
                 body: file
             });
-            let res = await doUpload(auth.accessToken, objectPath);
+
+            let res = await doUpload(auth.accessToken, sharedPath, false);
             if (res.status === 401) {
                 auth = await ensureSupabaseAuth(true);
-                res = await doUpload(auth.accessToken, objectPath);
+                res = await doUpload(auth.accessToken, sharedPath, false);
             }
-            if (!res.ok) {
-                const txt = await res.text().catch(() => '');
-                throw new Error(`Upload HTTP ${res.status}${txt ? ': ' + txt : ''}`);
+            if (res.ok || res.status === 409) {
+                return cacheAndReturn(sharedPath);
             }
-            const publicUrl = `${SUPABASE_URL}/storage/v1/object/public/${SUPABASE_BUCKET}/${objectPath}`;
-            return { url: publicUrl, storagePath: objectPath };
+
+            if (res.status === 403 || res.status === 400) {
+                const userPath = `${auth.uid}/${contentHash}.${safeExt}`;
+                if (await publicObjectExists(userPath)) {
+                    return cacheAndReturn(userPath);
+                }
+                res = await doUpload(auth.accessToken, userPath, true);
+                if (res.status === 401) {
+                    auth = await ensureSupabaseAuth(true);
+                    res = await doUpload(auth.accessToken, userPath, true);
+                }
+                if (res.ok || res.status === 409) {
+                    return cacheAndReturn(userPath);
+                }
+            }
+
+            const txt = await res.text().catch(() => '');
+            throw new Error(`Upload HTTP ${res.status}${txt ? ': ' + txt : ''}`);
         };
 
         function isStoragePathReferencedLocally(storagePath, excludeBoardKey = null) {
@@ -4634,7 +5092,7 @@
         }
 
         window.deleteSupabaseMedia = async function(storagePath, force = false) {
-            if (!storagePath) return;
+            if (!storagePath || storagePath.startsWith('shared/')) return;
             const activeKey = force ? getActiveBoardStorageKey() : null;
             if (!force) {
                 if (isStoragePathReferencedLocally(storagePath)) return;
@@ -4777,13 +5235,19 @@
 
         async function saveBoardToFirestore(manual = false) {
             if (window.collabIsGuest) return false;
-            if (isBoardLocalOnly()) {
+            if (window.collabIsPromotedSession) {
+                if (manual) {
+                    showAlert("You are temporarily hosting another user's board. Export it as JSON if you want to save a copy.");
+                }
+                return false;
+            }
+            if (isBoardLocalOnly() || !isSignedInAccount()) {
                 saveState();
                 if (manual && cloudSaveBtn) {
                     cloudSaveBtn.textContent = 'Saved Local!';
                     setTimeout(() => { updateCloudSaveButtonState(); }, 1500);
                 }
-                return true;
+                return manual;
             }
             const boardId = getActiveBoardId();
             if (cloudOwnershipBlockedBoardId && cloudOwnershipBlockedBoardId === boardId) {
@@ -4824,7 +5288,9 @@
                 }
                 if (!res.ok) throw new Error(`Firestore HTTP ${res.status}`);
                 if (activeCollabCloudDocId && activeCollabCloudDocId !== docId) {
-                    await deleteFirestoreDocById(activeCollabCloudDocId, auth);
+                    if (activeCollabCloudDocId.startsWith(auth.uid + '_')) {
+                        await deleteFirestoreDocById(activeCollabCloudDocId, auth);
+                    }
                     activeCollabCloudDocId = null;
                 }
                 lastCloudSavedSnap.set(boardId, rawSnap);
@@ -4844,7 +5310,7 @@
         }
 
         window.deleteBoardFromFirestore = async function(boardId) {
-            if (!boardId || window.collabIsGuest) return;
+            if (!boardId || window.collabIsGuest || !isSignedInAccount()) return;
             try {
                 let auth = await ensureFirebaseAuth();
                 const docId = `${auth.uid}_${boardId}`;
@@ -4950,7 +5416,7 @@
         });
 
         async function findFirestoreBoardByBoardId(boardId, auth) {
-            if (!boardId) return null;
+            if (!boardId || !isSignedInAccount()) return null;
             const queryBody = JSON.stringify({
                 structuredQuery: {
                     from: [{ collectionId: 'boards' }],
@@ -4967,9 +5433,9 @@
                                 },
                                 {
                                     fieldFilter: {
-                                        field: { fieldPath: 'sharedEdit' },
+                                        field: { fieldPath: 'ownerUid' },
                                         op: 'EQUAL',
-                                        value: { booleanValue: true }
+                                        value: { stringValue: auth.uid }
                                     }
                                 }
                             ]
@@ -5003,6 +5469,137 @@
                 }
             }
             return null;
+        }
+
+        async function loadAllUserBoardsFromFirestore(showStatus = false) {
+            if (!isSignedInAccount()) return;
+            const btn = syncCloudBoardsBtn;
+            const origLabel = btn ? btn.textContent : 'Sync';
+            let statusSetExplicitly = false;
+            if (showStatus && btn) {
+                btn.textContent = 'Syncing...';
+                btn.disabled = true;
+            }
+            try {
+                let auth = await ensureFirebaseAuth();
+                const buildQuery = (uid) => JSON.stringify({
+                    structuredQuery: {
+                        from: [{ collectionId: 'boards' }],
+                        where: {
+                            fieldFilter: {
+                                field: { fieldPath: 'ownerUid' },
+                                op: 'EQUAL',
+                                value: { stringValue: uid }
+                            }
+                        },
+                        limit: 50
+                    }
+                });
+                const doQuery = (token, uid) => fetch(`${FIRESTORE_BASE}:runQuery`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Authorization: `Bearer ${token}`
+                    },
+                    body: buildQuery(uid)
+                });
+                let res = await doQuery(auth.idToken, auth.uid);
+                if (res.status === 401) {
+                    auth = await ensureFirebaseAuth(true);
+                    res = await doQuery(auth.idToken, auth.uid);
+                }
+                if (!res.ok) throw new Error(`Firestore HTTP ${res.status}`);
+                const rows = await res.json();
+                const meta = getBoardsMeta();
+                let metaChanged = false;
+                let activeReloaded = false;
+                let syncedCount = 0;
+
+                if (Array.isArray(rows)) {
+                    for (const row of rows) {
+                        const doc = row && row.document;
+                        const f = doc && doc.fields;
+                        if (!f) continue;
+                        const boardId = f.boardId && f.boardId.stringValue;
+                        const payload = f.payload && f.payload.stringValue;
+                        const name = (f.name && f.name.stringValue) || '';
+                        const updatedAt = parseInt((f.updatedAt && f.updatedAt.integerValue) || '0', 10) || 0;
+                        if (!boardId || !payload) continue;
+
+                        let parsedPayload = null;
+                        try {
+                            parsedPayload = JSON.parse(payload);
+                        } catch (e) {
+                            continue;
+                        }
+                        const key = getBoardStorageKey(boardId);
+                        const existingMeta = meta.boards.find(b => b.id === boardId);
+                        if (!existingMeta) {
+                            meta.boards.push({
+                                id: boardId,
+                                name: name || (parsedPayload && parsedPayload.name) || 'Cloud Board'
+                            });
+                            metaChanged = true;
+                            const ts = updatedAt || Date.now();
+                            boardMemoryCache.set(key, { snap: payload, updatedAt: ts });
+                            try { localStorage.setItem(key, payload); } catch (e) {}
+                            idbSetBoard(key, payload, ts).catch(() => {});
+                            lastCloudSavedSnap.set(boardId, payload);
+                            syncedCount++;
+                        } else if (!window.collabIsGuest && !window.collabIsPromotedSession) {
+                            const mem = boardMemoryCache.get(key);
+                            let localUpdatedAt = mem && mem.updatedAt ? mem.updatedAt : 0;
+                            if (!localUpdatedAt) {
+                                try {
+                                    const idbRec = await idbGetBoard(key);
+                                    if (idbRec && idbRec.updatedAt) localUpdatedAt = idbRec.updatedAt;
+                                } catch (e) {}
+                            }
+                            if (updatedAt > localUpdatedAt) {
+                                if (name && existingMeta.name !== name) {
+                                    existingMeta.name = name;
+                                    metaChanged = true;
+                                }
+                                boardMemoryCache.set(key, { snap: payload, updatedAt });
+                                try { localStorage.setItem(key, payload); } catch (e) {}
+                                idbSetBoard(key, payload, updatedAt).catch(() => {});
+                                lastCloudSavedSnap.set(boardId, payload);
+                                syncedCount++;
+                                if (meta.activeId === boardId) activeReloaded = true;
+                            } else {
+                                lastCloudSavedSnap.set(boardId, payload);
+                            }
+                        } else {
+                            lastCloudSavedSnap.set(boardId, payload);
+                        }
+                    }
+                }
+
+                if (metaChanged) saveBoardsMeta(meta);
+                renderBoardSelector();
+                if (activeReloaded && !window.collabIsGuest && !window.collabIsPromotedSession) {
+                    loadState();
+                    if (window.collabSyncLocalToYjs) window.collabSyncLocalToYjs();
+                }
+                if (showStatus && btn) {
+                    statusSetExplicitly = true;
+                    btn.textContent = `Synced (${syncedCount})`;
+                    setTimeout(() => {
+                        btn.textContent = origLabel || 'Sync';
+                        btn.disabled = false;
+                    }, 2000);
+                }
+            } catch (e) {
+                console.warn('[Firestore] Load user boards failed:', e);
+                if (showStatus) {
+                    showAlert('Could not sync cloud boards: ' + (e && e.message ? e.message : 'Check Firestore rules/connection.'));
+                }
+            } finally {
+                if (showStatus && btn && !statusSetExplicitly) {
+                    btn.textContent = origLabel || 'Sync';
+                    btn.disabled = false;
+                }
+            }
         }
 
         async function deleteFirestoreDocById(docId, auth) {
@@ -5042,7 +5639,7 @@
         }
 
         window.checkBoardIdExistsInFirestore = async function(boardId) {
-            if (!boardId) return false;
+            if (!boardId || !isSignedInAccount()) return false;
             try {
                 let auth = await ensureFirebaseAuth();
                 const myDocId = `${auth.uid}_${boardId}`;
@@ -5056,7 +5653,7 @@
         };
 
         async function syncHostBoardWithFirestoreOnConnect(isHostPromotion = false) {
-            if (!isHost || window.collabIsGuest || isBoardLocalOnly()) return;
+            if (!isHost || window.collabIsGuest || window.collabIsPromotedSession || isBoardLocalOnly() || !isSignedInAccount()) return;
             try {
                 let auth = await ensureFirebaseAuth();
                 const boardId = getActiveBoardId();
@@ -5114,7 +5711,9 @@
                     // Promoted host keeps live board in memory and assumes ownership under its own uid_boardId
                     await saveBoardToFirestore(false);
                     if (previousOwnerDocId) {
-                        await deleteFirestoreDocById(previousOwnerDocId, auth);
+                        if (previousOwnerDocId.startsWith(auth.uid + '_')) {
+                            await deleteFirestoreDocById(previousOwnerDocId, auth);
+                        }
                         if (activeCollabCloudDocId === previousOwnerDocId) activeCollabCloudDocId = null;
                     }
                     return;
@@ -5152,7 +5751,9 @@
                 }
                 if (previousOwnerDocId) {
                     await saveBoardToFirestore(false);
-                    await deleteFirestoreDocById(previousOwnerDocId, auth);
+                    if (previousOwnerDocId.startsWith(auth.uid + '_')) {
+                        await deleteFirestoreDocById(previousOwnerDocId, auth);
+                    }
                     if (activeCollabCloudDocId === previousOwnerDocId) activeCollabCloudDocId = null;
                 }
             } catch (e) {}
