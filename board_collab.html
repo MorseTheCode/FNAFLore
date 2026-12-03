@@ -3959,7 +3959,7 @@
 
         async function readImageFile(file) {
             if (!file) return;
-            if (window.collabIsConnected && navigator.onLine !== false && window.uploadMediaToSupabase) {
+            if (!isBoardLocalOnly() && (window.collabIsConnected || (window.collabIsSignedInAccount && window.collabIsSignedInAccount())) && navigator.onLine !== false && window.uploadMediaToSupabase) {
                 try {
                     const uploaded = await window.uploadMediaToSupabase(file);
                     if (uploaded && uploaded.url) {
@@ -3982,7 +3982,7 @@
         async function readAudioFile(file) {
             if (!file) return;
             const defaultTitle = (file && file.name) ? file.name.replace(/\.[^/.]+$/, '') : 'Audio Log';
-            if (window.collabIsConnected && navigator.onLine !== false && window.uploadMediaToSupabase) {
+            if (!isBoardLocalOnly() && (window.collabIsConnected || (window.collabIsSignedInAccount && window.collabIsSignedInAccount())) && navigator.onLine !== false && window.uploadMediaToSupabase) {
                 try {
                     const uploaded = await window.uploadMediaToSupabase(file);
                     if (uploaded && uploaded.url) {
@@ -5018,7 +5018,11 @@
             const shaCacheKey = `sha_${contentHash}.${safeExt}`;
             const cachedHit = typeof cloudMediaUploadCache !== 'undefined' ? cloudMediaUploadCache.get(shaCacheKey) : null;
             if (cachedHit && cachedHit.url) {
-                return cachedHit;
+                if (!cachedHit.storagePath || await publicObjectExists(cachedHit.storagePath)) {
+                    return cachedHit;
+                }
+                cloudMediaUploadCache.delete(shaCacheKey);
+                if (typeof persistCloudMediaCache === 'function') persistCloudMediaCache();
             }
 
             const cacheAndReturn = (objectPath) => {
@@ -5234,6 +5238,11 @@
                     if (it && (it.type === 'image' || it.type === 'audio') && typeof it.url === 'string' && /^data:(image|audio)\//i.test(it.url)) {
                         const cacheKey = hashDataUrl(it.url);
                         let uploaded = cloudMediaUploadCache.get(cacheKey);
+                        if (uploaded && uploaded.storagePath && !(await publicObjectExists(uploaded.storagePath))) {
+                            cloudMediaUploadCache.delete(cacheKey);
+                            persistCloudMediaCache();
+                            uploaded = null;
+                        }
                         if (!uploaded) {
                             const blob = dataUrlToBlob(it.url);
                             const ext = (blob.type.split('/')[1] || 'bin').replace(/[^a-zA-Z0-9]/g, '');
