@@ -4906,7 +4906,26 @@
             return fbAuthInFlight;
         }
 
-        // --- Supabase Storage (Images & Audio, zero Base64) ---
+        // --- Cloud Media Storage: Cloudinary (Unsigned Upload) with Supabase fallback ---
+        // Fill these in from Cloudinary Console -> Settings -> Upload -> Upload presets (Signing Mode: Unsigned)
+        const CLOUDINARY_CLOUD_NAME = 'qkubxft1';
+        const CLOUDINARY_UPLOAD_PRESET = 'fnaf-board';
+        const CLOUDINARY_FOLDER = 'fnaf-board-media';
+        function isCloudinaryEnabled() {
+            return Boolean(CLOUDINARY_CLOUD_NAME && CLOUDINARY_CLOUD_NAME.trim() && CLOUDINARY_UPLOAD_PRESET && CLOUDINARY_UPLOAD_PRESET.trim());
+        }
+        function getCloudinaryResourceType(file) {
+            if (file && file.type && file.type.startsWith('audio/')) return 'video';
+            return 'image';
+        }
+        function getCloudinaryExpectedUrl(contentHash, safeExt, resourceType = 'image') {
+            const cloud = CLOUDINARY_CLOUD_NAME.trim();
+            const folder = CLOUDINARY_FOLDER.trim().replace(/^\/+|\/+$/g, '');
+            const prefix = folder ? `${folder}/` : '';
+            return `https://res.cloudinary.com/${cloud}/${resourceType}/upload/${prefix}${contentHash}.${safeExt}`;
+        }
+
+        // --- Supabase Storage (Fallback when Cloudinary is not configured) ---
         const SUPABASE_URL = 'https://evifqmrtcmzipnhlweoa.supabase.co';
         const SUPABASE_KEY = 'sb_publishable_ZPbvY_P7G3dzQ2mMZPOKiw_fj4pLEFh';
         const SUPABASE_BUCKET = 'board-media';
@@ -4998,11 +5017,12 @@
             return `${bytes.length.toString(16)}_${(h1 >>> 0).toString(16).padStart(8, '0')}${(h2 >>> 0).toString(16).padStart(8, '0')}`;
         }
 
-        async function publicObjectExists(objectPath) {
+        async function publicObjectExists(objectPath, explicitUrl = '') {
             try {
-                const res = await fetch(`${SUPABASE_URL}/storage/v1/object/public/${SUPABASE_BUCKET}/${objectPath}`, {
-                    method: 'HEAD'
-                });
+                const targetUrl = explicitUrl
+                    ? explicitUrl
+                    : `${SUPABASE_URL}/storage/v1/object/public/${SUPABASE_BUCKET}/${objectPath}`;
+                const res = await fetch(targetUrl, { method: 'HEAD' });
                 return res.ok;
             } catch (e) {
                 return false;
@@ -5018,11 +5038,57 @@
             const shaCacheKey = `sha_${contentHash}.${safeExt}`;
             const cachedHit = typeof cloudMediaUploadCache !== 'undefined' ? cloudMediaUploadCache.get(shaCacheKey) : null;
             if (cachedHit && cachedHit.url) {
-                if (!cachedHit.storagePath || await publicObjectExists(cachedHit.storagePath)) {
+                const isCloudHit = cachedHit.url.includes('res.cloudinary.com/');
+                const matchesProvider = isCloudinaryEnabled() ? isCloudHit : !isCloudHit;
+                if (matchesProvider && (await publicObjectExists(cachedHit.storagePath, isCloudHit ? cachedHit.url : ''))) {
                     return cachedHit;
                 }
                 cloudMediaUploadCache.delete(shaCacheKey);
                 if (typeof persistCloudMediaCache === 'function') persistCloudMediaCache();
+            }
+
+            if (isCloudinaryEnabled()) {
+                const cloud = CLOUDINARY_CLOUD_NAME.trim();
+                const preset = CLOUDINARY_UPLOAD_PRESET.trim();
+                const folder = CLOUDINARY_FOLDER.trim().replace(/^\/+|\/+$/g, '');
+                const resType = getCloudinaryResourceType(file);
+                const expectedUrl = getCloudinaryExpectedUrl(contentHash, safeExt, resType);
+                const saveCloudinaryCache = (url, publicId) => {
+                    const result = {
+                        url,
+                        storagePath: `cloudinary:${publicId || contentHash}`
+                    };
+                    if (typeof cloudMediaUploadCache !== 'undefined') {
+                        cloudMediaUploadCache.set(shaCacheKey, result);
+                        if (typeof persistCloudMediaCache === 'function') persistCloudMediaCache();
+                    }
+                    return result;
+                };
+
+                if (await publicObjectExists('', expectedUrl)) {
+                    return saveCloudinaryCache(expectedUrl, folder ? `${folder}/${contentHash}` : contentHash);
+                }
+
+                const uploadEndpoint = `https://api.cloudinary.com/v1_1/${cloud}/auto/upload`;
+                const postForm = async (includePublicId) => {
+                    const form = new FormData();
+                    form.append('file', file);
+                    form.append('upload_preset', preset);
+                    if (folder) form.append('folder', folder);
+                    if (includePublicId) form.append('public_id', contentHash);
+                    return fetch(uploadEndpoint, { method: 'POST', body: form });
+                };
+
+                let res = await postForm(true);
+                if (res.status === 400) {
+                    res = await postForm(false);
+                }
+                if (!res.ok) {
+                    const txt = await res.text().catch(() => '');
+                    throw new Error(`Cloudinary Upload HTTP ${res.status}${txt ? ': ' + txt : ''}`);
+                }
+                const data = await res.json();
+                return saveCloudinaryCache(data.secure_url || data.url, data.public_id);
             }
 
             const cacheAndReturn = (objectPath) => {
@@ -5098,7 +5164,7 @@
         }
 
         window.deleteSupabaseMedia = async function(storagePath, force = false) {
-            if (!storagePath || storagePath.startsWith('shared/')) return;
+            if (!storagePath || storagePath.startsWith('shared/') || storagePath.startsWith('cloudinary:')) return;
             const activeKey = force ? getActiveBoardStorageKey() : null;
             if (!force) {
                 if (isStoragePathReferencedLocally(storagePath)) return;
@@ -5238,7 +5304,9 @@
                     if (it && (it.type === 'image' || it.type === 'audio') && typeof it.url === 'string' && /^data:(image|audio)\//i.test(it.url)) {
                         const cacheKey = hashDataUrl(it.url);
                         let uploaded = cloudMediaUploadCache.get(cacheKey);
-                        if (uploaded && uploaded.storagePath && !(await publicObjectExists(uploaded.storagePath))) {
+                        const isCloudHit = uploaded && uploaded.url && uploaded.url.includes('res.cloudinary.com/');
+                        const matchesProvider = uploaded && (isCloudinaryEnabled() ? isCloudHit : !isCloudHit);
+                        if (uploaded && (!matchesProvider || !(await publicObjectExists(uploaded.storagePath, isCloudHit ? uploaded.url : '')))) {
                             cloudMediaUploadCache.delete(cacheKey);
                             persistCloudMediaCache();
                             uploaded = null;
