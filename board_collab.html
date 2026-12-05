@@ -5339,9 +5339,16 @@
 
         async function getCloudSafeBoardPayloadJson() {
             const itemsCopy = JSON.parse(JSON.stringify(boardData.items || []));
+            let replacedAnyLiveDataUrl = false;
             if (window.uploadMediaToSupabase) {
-                for (const it of itemsCopy) {
-                    if (it && (it.type === 'image' || it.type === 'audio') && typeof it.url === 'string' && /^data:(image|audio)\//i.test(it.url)) {
+                const mediaTargets = itemsCopy.filter(
+                    it => it && (it.type === 'image' || it.type === 'audio') && typeof it.url === 'string' && /^data:(image|audio)\//i.test(it.url)
+                );
+                const concurrency = 4;
+                let cursor = 0;
+                const worker = async () => {
+                    while (cursor < mediaTargets.length) {
+                        const it = mediaTargets[cursor++];
                         const cacheKey = hashDataUrl(it.url);
                         let uploaded = cloudMediaUploadCache.get(cacheKey);
                         const isCloudHit = uploaded && uploaded.url && uploaded.url.includes('res.cloudinary.com/');
@@ -5364,9 +5371,37 @@
                         if (uploaded && uploaded.url) {
                             it.url = uploaded.url;
                             it.storagePath = uploaded.storagePath;
+                            const liveItem = (boardData.items || []).find(x => x && x.id === it.id);
+                            if (liveItem && liveItem.url !== uploaded.url) {
+                                liveItem.url = uploaded.url;
+                                liveItem.storagePath = uploaded.storagePath;
+                                replacedAnyLiveDataUrl = true;
+                                const domEl = typeof domItems !== 'undefined' ? domItems.get(liveItem.id) : null;
+                                if (domEl) {
+                                    if (liveItem.type === 'image') {
+                                        const img = domEl.querySelector('img');
+                                        if (img) img.src = uploaded.url;
+                                    } else if (liveItem.type === 'audio') {
+                                        const aud = domEl.querySelector('audio');
+                                        if (aud) aud.src = uploaded.url;
+                                        const dl = domEl.querySelector('.audio-download-btn');
+                                        if (dl) {
+                                            dl.setAttribute('href', uploaded.url);
+                                            dl.setAttribute('download', getAudioDownloadFilename(liveItem));
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
+                };
+                if (mediaTargets.length > 0) {
+                    await Promise.all(Array.from({ length: Math.min(concurrency, mediaTargets.length) }, worker));
                 }
+            }
+            if (replacedAnyLiveDataUrl) {
+                saveState();
+                if (window.collabSyncLocalToYjs) window.collabSyncLocalToYjs();
             }
             return JSON.stringify({
                 boardId: getActiveBoardId(),
@@ -5383,6 +5418,7 @@
                 if (!auth || !auth.idToken) auth = await ensureFirebaseAuth();
                 const yjsStateB64 = uint8ToBase64(Y.encodeStateAsUpdate(ydoc));
                 if (!yjsStateB64 || yjsStateB64.length > 900000) {
+                    console.warn('[Cloud Fast-Load] Skipped live snapshot: Yjs state too large (', yjsStateB64 ? Math.round(yjsStateB64.length / 1024) : 0, 'KB > 900 KB)');
                     liveSnapshotReadyToken = null;
                     return false;
                 }
@@ -5411,10 +5447,14 @@
                 }
                 if (res.ok) {
                     liveSnapshotReadyToken = activeLiveReadToken;
+                    console.info('[Cloud Fast-Load] Live snapshot published (', Math.round(yjsStateB64.length / 1024), 'KB)');
                     return true;
                 }
+                const errText = await res.text().catch(() => '');
+                console.warn('[Cloud Fast-Load] Snapshot publish failed: HTTP', res.status, errText);
                 liveSnapshotReadyToken = null;
             } catch (e) {
+                console.warn('[Cloud Fast-Load] Snapshot publish error:', e);
                 liveSnapshotReadyToken = null;
             }
             return false;
@@ -5988,7 +6028,13 @@
                     lastCloudSavedSnap.set(boardId, remoteSnap);
                     if (viewLocalCopyBtn) viewLocalCopyBtn.classList.remove('hidden');
                 } else {
-                    lastCloudSavedSnap.set(boardId, localSnap);
+                    if (remoteSnap !== localSnap && remoteSnap === equivalentCloudSnap) {
+                        // Replace local Base64 data URLs with the already-uploaded cloud URLs so Yjs & live snapshots stay tiny
+                        applyCloudOrLocalSnap(remoteSnap, true);
+                        lastCloudSavedSnap.set(boardId, remoteSnap);
+                    } else {
+                        lastCloudSavedSnap.set(boardId, localSnap);
+                    }
                     if (viewLocalCopyBtn) viewLocalCopyBtn.classList.add('hidden');
                 }
                 if (previousOwnerDocId) {
@@ -6890,7 +6936,9 @@
                         return;
                     } catch (e) {}
                 }
-                sendYjsBytes(conn, 'yjs-sync', Y.encodeStateAsUpdate(ydoc));
+                const fullState = Y.encodeStateAsUpdate(ydoc);
+                console.info('[Collab] Falling back to WebRTC initial sync to', conn.peer, '(bytes:', fullState.length, ', snapshotReady:', Boolean(activeLiveReadToken && liveSnapshotReadyToken === activeLiveReadToken), ')');
+                sendYjsBytes(conn, 'yjs-sync', fullState);
             };
 
             const onConnOpen = () => {
