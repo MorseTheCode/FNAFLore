@@ -1984,8 +1984,15 @@
                         }
                     }
                 });
-                audio.play();
+                const playPromise = audio.play();
                 btn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>';
+                if (playPromise && typeof playPromise.catch === 'function') {
+                    playPromise.catch(err => {
+                        btn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>';
+                        console.warn('Audio play failed:', err);
+                        showAlert('Could not play audio. The audio file may still be loading or unsupported.');
+                    });
+                }
             } else {
                 audio.pause();
                 btn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>';
@@ -2090,6 +2097,30 @@
                 if (urlMatch) ext = '.' + urlMatch[1].toLowerCase();
             }
             return ext && !base.toLowerCase().endsWith(ext) ? base + ext : base;
+        }
+
+        async function downloadAudioItem(e, anchor) {
+            if (e) e.stopPropagation();
+            const url = anchor && anchor.getAttribute('href');
+            const filename = (anchor && anchor.getAttribute('download')) || 'audio_log';
+            if (!url || url.startsWith('data:') || url.startsWith('blob:')) return true;
+            if (e) e.preventDefault();
+            try {
+                const res = await fetch(url);
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const blob = await res.blob();
+                const blobUrl = URL.createObjectURL(blob);
+                const tmp = document.createElement('a');
+                tmp.href = blobUrl;
+                tmp.download = filename;
+                document.body.appendChild(tmp);
+                tmp.click();
+                tmp.remove();
+                setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+            } catch (err) {
+                window.open(url, '_blank', 'noopener');
+            }
+            return false;
         }
 
         function renderItem(item) {
@@ -2324,7 +2355,7 @@
                             <button type="button" class="audio-loop-btn text-zinc-500 hover:text-purple-400 p-1 rounded flex-shrink-0 transition-colors" onclick="toggleAudioLoop(this, 'audio-${item.id}')" title="Toggle Loop">
                                 <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"></polyline><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><polyline points="7 23 3 19 7 15"></polyline><path d="M21 13v2a4 4 0 0 1-4 4H3"></path></svg>
                             </button>
-                            <a class="audio-download-btn text-zinc-500 hover:text-purple-400 transition-colors flex-shrink-0 ml-0.5" href="${escapeHtml(item.url)}" download="${escapeHtml(getAudioDownloadFilename(item))}" target="_blank" title="Download Audio" onclick="event.stopPropagation()">
+                            <a class="audio-download-btn text-zinc-500 hover:text-purple-400 transition-colors flex-shrink-0 ml-0.5" href="${escapeHtml(item.url)}" download="${escapeHtml(getAudioDownloadFilename(item))}" target="_blank" title="Download Audio" onclick="return downloadAudioItem(event, this)">
                                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
                             </a>
                             <audio id="audio-${item.id}" src="${escapeHtml(item.url)}" ontimeupdate="updateProgress(this)" onloadedmetadata="setDuration(this)" onended="resetPlayer(this)"></audio>
@@ -2398,6 +2429,7 @@
                     e.target.closest('.timeline-move-handle') || 
                     e.target.closest('.timeline-resize-handle') || 
                     e.target.closest('button') || 
+                    e.target.closest('a') || 
                     e.target.tagName === 'INPUT' || 
                     e.target.tagName === 'SELECT' || 
                     e.target.tagName === 'AUDIO' ||
@@ -3137,6 +3169,14 @@
             }
 
             if (e.target.closest('.editable') && !e.ctrlKey && !window.collabViewOnly) return;
+            if (
+                e.target.closest('.audio-player-container') ||
+                e.target.closest('button') ||
+                e.target.closest('a') ||
+                e.target.tagName === 'INPUT' ||
+                e.target.tagName === 'SELECT' ||
+                e.target.tagName === 'AUDIO'
+            ) return;
 
             e.preventDefault(); 
             const worldPos = screenToWorld(e.clientX, e.clientY);
