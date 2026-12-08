@@ -4791,7 +4791,11 @@
             myClientId = 'cid_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
             try { localStorage.setItem('theory_board_client_id', myClientId); } catch (e) {}
         }
-        let myTabId = sessionStorage.getItem('theory_board_tab_id');
+        const navEntry = (window.performance && typeof window.performance.getEntriesByType === 'function')
+            ? window.performance.getEntriesByType('navigation')[0]
+            : null;
+        const isPageReload = !!(navEntry && navEntry.type === 'reload');
+        let myTabId = isPageReload ? sessionStorage.getItem('theory_board_tab_id') : null;
         if (!myTabId) {
             myTabId = 'tab_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
             try { sessionStorage.setItem('theory_board_tab_id', myTabId); } catch (e) {}
@@ -4820,6 +4824,7 @@
         let sessionViewOnlyClientIds = new Set();
         let sessionBans = { ips: [], ids: [] };
         let remoteRoomPeerCount = 1;
+        let hasAuthoritativeRoomPeerCount = false;
         let isLeavingOrStoppingHost = false;
         let pendingCopyInviteRoom = false;
         let pendingMigrateTimer = null;
@@ -7007,8 +7012,12 @@
                 if (stopHostBtn) stopHostBtn.classList.add('hidden');
                 if (peersBtn) peersBtn.classList.add('hidden');
             } else {
-                const others = dataConns.size;
-                const totalOnline = isHost ? (others + 1) : Math.max(others > 0 ? 2 : 1, remoteRoomPeerCount || 1);
+                const totalOnline = isHost
+                    ? getHostOnlinePeerCount()
+                    : (hasAuthoritativeRoomPeerCount
+                        ? Math.max(dataConns.size > 0 ? 2 : 1, remoteRoomPeerCount || 1)
+                        : Math.max(dataConns.size > 0 ? 2 : 1, remotePeers.size + 1));
+                const others = isHost ? Math.max(0, totalOnline - 1) : dataConns.size;
                 const role = isHost ? 'HOST' : 'PEER';
                 if (roomInput) roomInput.disabled = true;
                 if (!isHost && window.collabViewOnly) {
@@ -7638,7 +7647,8 @@
         }
 
         function isConnReady(c) {
-            return !!(c && (c.open || (c._dc && c._dc.readyState === 'open')));
+            const dc = c && (c.dataChannel || c._dc);
+            return !!(c && (c.open || (dc && dc.readyState === 'open')));
         }
 
         function drainSendQueue(conn) {
@@ -7662,7 +7672,7 @@
                         }
                         while (job.index < job.total) {
                             if (!isConnReady(conn)) return;
-                            const dc = conn._dc;
+                            const dc = conn.dataChannel || conn._dc;
                             if (dc && dc.bufferedAmount > 1048576) {
                                 setTimeout(() => drainSendQueue(conn), 10);
                                 return;
@@ -7719,13 +7729,23 @@
             });
         }
 
-        function sendPeerCountToAll() {
-            if (!isHost || !peer) return;
-            let authCount = 0;
+        function getHostOnlinePeerCount(extraPeerId = null) {
+            if (!isHost || !peer) return 1;
+            let count = 0;
             dataConns.forEach((c, pid) => {
-                if (isConnReady(c) && isPeerAuthenticated(pid)) authCount++;
+                if (pid === extraPeerId || (isConnReady(c) && isPeerAuthenticated(pid))) count++;
             });
-            broadcastMsg({ type: 'room-info', peerCount: authCount + 1 });
+            return count + 1;
+        }
+
+        function sendPeerCountToAll(triggerConn = null) {
+            if (!isHost || !peer) return;
+            const total = getHostOnlinePeerCount(triggerConn ? triggerConn.peer : null);
+            broadcastMsg({ type: 'room-info', peerCount: total });
+            if (triggerConn && isPeerAuthenticated(triggerConn.peer) && !isConnReady(triggerConn)) {
+                try { triggerConn.send({ type: 'room-info', peerCount: total }); } catch (e) {}
+            }
+            setCollabStatus('online');
         }
 
         function handleIncomingYjsBytes(u8, fromPeerId, msgType = 'yjs-update') {
@@ -7817,6 +7837,10 @@
                         peerMeta.set(conn.peer, { name: 'Peer', clientId: '', tabId: '', ip: null, viewOnly: false, authenticated: !activeRoomPassword });
                     }
                     detectConnRemoteIp(conn);
+                    const openPm = peerMeta.get(conn.peer);
+                    if (!activeRoomPassword || (openPm && openPm.authenticated)) {
+                        sendPeerCountToAll(conn);
+                    }
                 } else {
                     if (!hasInitialSync && !preservingAcrossReconnect) {
                         boardData = { items: [], connections: [], drawings: [] };
@@ -7861,11 +7885,19 @@
                 if (!msg || !msg.type) return;
                 if (msg.type === 'ping') {
                     try { conn.send({ type: 'pong' }); } catch (e) {}
+                    if (!isHost && typeof msg.peerCount === 'number') {
+                        const nextCount = Math.max(1, msg.peerCount);
+                        const changed = !hasAuthoritativeRoomPeerCount || remoteRoomPeerCount !== nextCount;
+                        hasAuthoritativeRoomPeerCount = true;
+                        remoteRoomPeerCount = nextCount;
+                        if (changed && peer) setCollabStatus('online');
+                    }
                     return;
                 } else if (msg.type === 'pong') {
                     return;
                 } else if (msg.type === 'room-info') {
                     if (!isHost && typeof msg.peerCount === 'number') {
+                        hasAuthoritativeRoomPeerCount = true;
                         remoteRoomPeerCount = Math.max(1, msg.peerCount);
                         if (peer) setCollabStatus('online');
                     }
@@ -7939,7 +7971,7 @@
                             try { conn.send({ type: 'permission', viewOnly: true }); } catch (e) {}
                         }
                         sendInitialSyncIfHost();
-                        sendPeerCountToAll();
+                        sendPeerCountToAll(conn);
                         broadcastFailoverPlan();
                         if (remotePeers.size > 0) {
                             const snapshotList = [];
@@ -7969,6 +8001,7 @@
                             }
                         });
                         renderRemoteCursors();
+                        if (!hasAuthoritativeRoomPeerCount && peer) setCollabStatus('online');
                     }
                 } else if (msg.type === 'auth-failed') {
                     suppressAutoFailover = true;
@@ -8166,6 +8199,7 @@
                     }
                     const senderId = isHost ? conn.peer : (msg.id || conn.peer);
                     if (!peer || senderId !== peer.id) {
+                        const isNewPeer = !remotePeers.has(senderId);
                         remotePeers.set(senderId, {
                             name: msg.name,
                             color: getDistinctRandomPeerColor(senderId),
@@ -8175,13 +8209,15 @@
                             ch: msg.ch
                         });
                         renderRemoteCursors();
+                        if (isNewPeer && !isHost && !hasAuthoritativeRoomPeerCount && peer) setCollabStatus('online');
                     }
                     if (isHost) broadcastMsg({ ...msg, id: conn.peer }, conn.peer);
                 } else if (msg.type === 'peer-left') {
                     if (msg.id) {
-                        remotePeers.delete(msg.id);
+                        const removed = remotePeers.delete(msg.id);
                         peerAssignedColors.delete(msg.id);
                         renderRemoteCursors();
+                        if (removed && !isHost && !hasAuthoritativeRoomPeerCount && peer) setCollabStatus('online');
                     }
                 }
             });
@@ -8303,6 +8339,8 @@
                 isHost = false;
                 window.collabIsGuest = true;
                 currentJoinedRoomId = cleanRoom;
+                remoteRoomPeerCount = 1;
+                hasAuthoritativeRoomPeerCount = false;
                 hasInitialSync = false;
                 initYdoc(preservingAcrossReconnect);
                 peer = new Peer(PEER_OPTIONS);
@@ -8838,6 +8876,7 @@
             window.collabIsGuest = false;
             currentJoinedRoomId = null;
             remoteRoomPeerCount = 1;
+            hasAuthoritativeRoomPeerCount = false;
             try {
                 const cleanUrl = new URL(window.location.href);
                 if (cleanUrl.searchParams.has('room')) {
@@ -9050,7 +9089,8 @@
                 dataConns.forEach((c) => {
                     if (isConnReady(c)) {
                         c._lastSeen = now;
-                        try { c.send({ type: 'ping' }); } catch (e) {}
+                        const pingMsg = isHost ? { type: 'ping', peerCount: getHostOnlinePeerCount() } : { type: 'ping' };
+                        try { c.send(pingMsg); } catch (e) {}
                     }
                 });
             }
@@ -9076,7 +9116,8 @@
                         try { c.close(); } catch (e) {}
                         return;
                     }
-                    try { c.send({ type: 'ping' }); } catch (e) {}
+                    const pingMsg = isHost ? { type: 'ping', peerCount: getHostOnlinePeerCount() } : { type: 'ping' };
+                    try { c.send(pingMsg); } catch (e) {}
                     if (c._refreshStats) c._refreshStats();
                 } else if (c.peerConnection && (c.peerConnection.iceConnectionState === 'failed' || c.peerConnection.iceConnectionState === 'closed') && c._forceDisconnect) {
                     c._forceDisconnect();
