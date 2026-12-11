@@ -3029,6 +3029,7 @@
                             if (window.collabViewOnly) return;
                             const cur = el._itemRef;
                             cur.orientation = cur.orientation === 'vertical' ? 'horizontal' : 'vertical';
+                            syncTimelineConnectionsMirror(cur);
                             renderTimeline(el.querySelector('.timeline-svg'), cur);
                             updateConnections(new Set([cur.id]));
                             saveState();
@@ -4158,11 +4159,12 @@
                         : { x: sPos.x + sW / 2, y: sPos.y + sH / 2, w: sW, h: sH };
                     let targetSnapAnchor = null;
                     let targetSnapGeom = null;
+                    let hoverItem = null;
                     if (typeof state.hoverClientX === 'number' && typeof state.hoverClientY === 'number') {
                         const elUnder = document.elementFromPoint(state.hoverClientX, state.hoverClientY);
                         const hoverNodeEl = elUnder ? elUnder.closest('.theory-node') : null;
                         if (hoverNodeEl) {
-                            const hoverItem = itemMap.get(hoverNodeEl.id);
+                            hoverItem = itemMap.get(hoverNodeEl.id) || null;
                             if (hoverItem && hoverItem.type === 'timeline') {
                                 const candAnchor = resolveTimelineAnchorFromWorldPoint(hoverNodeEl, hoverItem, state.mouseX, state.mouseY, elUnder);
                                 if (candAnchor && getConnectionEndpointKey(hoverItem.id, candAnchor) !== getConnectionEndpointKey(startId, startAnchor)) {
@@ -4172,7 +4174,11 @@
                             }
                         }
                     }
-                    tempTask = { sGeom, targetSnapAnchor, targetSnapGeom };
+                    const previewTl = (hoverItem && hoverItem.type === 'timeline')
+                        ? hoverItem
+                        : (sNode.type === 'timeline' ? sNode : null);
+                    const previewMirrored = !!(previewTl && previewTl.orientation === 'vertical');
+                    tempTask = { sGeom, targetSnapAnchor, targetSnapGeom, previewMirrored };
                 }
             }
 
@@ -4189,10 +4195,10 @@
                 const tBoxH = tGeom.h;
                 const cpX1 = x1 + (x2 - x1) / 2;
                 const cpY1 = y1 + (y2 - y1) / 2;
-                const cx1 = connData.mirrored ? x1 : cpX1;
-                const cy1 = connData.mirrored ? cpY1 : y1;
-                const cx2 = connData.mirrored ? x2 : cpX1;
-                const cy2 = connData.mirrored ? cpY1 : y2;
+                const cx1 = connData.mirrored ? cpX1 : x1;
+                const cy1 = connData.mirrored ? y1 : cpY1;
+                const cx2 = connData.mirrored ? cpX1 : x2;
+                const cy2 = connData.mirrored ? y2 : cpY1;
 
                 const thickness = connData.thickness || 2;
                 const color = connData.color || '#4ade80';
@@ -4248,7 +4254,7 @@
                     const canHoriz = Math.abs(x2 - x1) >= (sBoxW + tBoxW) / 2 + 4;
                     const canVert = Math.abs(y2 - y1) >= (sBoxH + tBoxH) / 2 + 4;
                     let d;
-                    if ((!connData.mirrored && canHoriz) || (connData.mirrored && !canVert && canHoriz)) {
+                    if ((connData.mirrored && canHoriz) || (!connData.mirrored && !canVert && canHoriz)) {
                         const dirX = x2 >= x1 ? 1 : -1;
                         const sx = x1 + dirX * (sBoxW / 2);
                         const tx = x2 - dirX * (tBoxW / 2);
@@ -4320,8 +4326,13 @@
                     const tBoxW = targetSnapGeom ? targetSnapGeom.w : 0;
                     const tBoxH = targetSnapGeom ? targetSnapGeom.h : 0;
                     const cpX1 = x1 + (x2 - x1) / 2;
-                    const { tStart, tEnd } = findBezierBorderTs(x1, y1, cpX1, y1, cpX1, y2, x2, y2, sGeom.w, sGeom.h, tBoxW, tBoxH);
-                    const [q0x, q0y, q1x, q1y, q2x, q2y, q3x, q3y] = sliceCubicBezier(x1, y1, cpX1, y1, cpX1, y2, x2, y2, tStart, tEnd);
+                    const cpY1 = y1 + (y2 - y1) / 2;
+                    const cx1 = tempTask.previewMirrored ? cpX1 : x1;
+                    const cy1 = tempTask.previewMirrored ? y1 : cpY1;
+                    const cx2 = tempTask.previewMirrored ? cpX1 : x2;
+                    const cy2 = tempTask.previewMirrored ? y2 : cpY1;
+                    const { tStart, tEnd } = findBezierBorderTs(x1, y1, cx1, cy1, cx2, cy2, x2, y2, sGeom.w, sGeom.h, tBoxW, tBoxH);
+                    const [q0x, q0y, q1x, q1y, q2x, q2y, q3x, q3y] = sliceCubicBezier(x1, y1, cx1, cy1, cx2, cy2, x2, y2, tStart, tEnd);
                     tempLine.setAttribute('d', `M ${q0x} ${q0y} C ${q1x} ${q1y}, ${q2x} ${q2y}, ${q3x} ${q3y}`);
 
                     if (targetSnapAnchor && targetSnapGeom) {
@@ -5227,6 +5238,16 @@
             updateSidebar();
         }
 
+        function syncTimelineConnectionsMirror(timelineItem) {
+            if (!timelineItem || timelineItem.type !== 'timeline') return;
+            const shouldMirror = timelineItem.orientation === 'vertical';
+            (boardData.connections || []).forEach(conn => {
+                if (conn && (conn.source === timelineItem.id || conn.target === timelineItem.id)) {
+                    conn.mirrored = shouldMirror;
+                }
+            });
+        }
+
         function createConnection(startId, endId, startAnchor = null, endAnchor = null) {
             if (!startId || !endId) return;
             const startKey = getConnectionEndpointKey(startId, startAnchor);
@@ -5239,7 +5260,14 @@
             });
             if (existing) return;
 
-            const conn = { id: generateId(), source: startId, target: endId, type: 'solid', color: '#4ade80', thickness: 2, label: '' };
+            const startItem = boardData.items.find(i => i.id === startId);
+            const endItem = boardData.items.find(i => i.id === endId);
+            const tlItem = (endItem && endItem.type === 'timeline')
+                ? endItem
+                : ((startItem && startItem.type === 'timeline') ? startItem : null);
+            const defaultMirrored = tlItem ? (tlItem.orientation === 'vertical') : false;
+
+            const conn = { id: generateId(), source: startId, target: endId, type: 'solid', color: '#4ade80', thickness: 2, label: '', mirrored: defaultMirrored };
             if (startAnchor) conn.sourceAnchor = { ...startAnchor };
             if (endAnchor) conn.targetAnchor = { ...endAnchor };
             boardData.connections.push(conn);
@@ -5344,11 +5372,15 @@
             if (!editingTimelineId) return;
             const item = boardData.items.find(i => i.id === editingTimelineId);
             if (item) {
+                const prevOrient = item.orientation || 'horizontal';
                 const prevEventsById = new Map((item.events || []).map(e => [e.id, e]));
                 const titleInput = document.getElementById('timeline-title-input');
                 item.title = (titleInput ? titleInput.value.trim() : '') || 'Chronology';
                 item.orientation = document.getElementById('timeline-orient').value;
                 item.events = JSON.parse(JSON.stringify(tempTimelineEvents));
+                if (item.orientation !== prevOrient) {
+                    syncTimelineConnectionsMirror(item);
+                }
                 const nextIds = new Set(item.events.map(e => e.id));
                 (boardData.connections || []).forEach(conn => {
                     if (conn.source === item.id && conn.sourceAnchor && conn.sourceAnchor.kind === 'event' && !nextIds.has(conn.sourceAnchor.eventId)) {
