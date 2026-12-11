@@ -232,6 +232,73 @@
         .timeline-resize-handle:hover {
             filter: brightness(1.25);
         }
+        .timeline-labels-layer {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            overflow: hidden;
+            border-bottom-left-radius: 0.7rem;
+            border-bottom-right-radius: 0.7rem;
+        }
+        .timeline-card-text-box {
+            position: absolute;
+            pointer-events: none;
+            box-sizing: border-box;
+            padding: 5px 8px 5px 12px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            gap: 2px;
+            line-height: 1.2;
+        }
+        .timeline-ev-date {
+            font-size: 9.5px;
+            font-weight: 700;
+            line-height: 14px;
+            text-transform: uppercase;
+            border-radius: 3.5px;
+            padding: 0 5px;
+            width: fit-content;
+            max-width: 100%;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            pointer-events: auto;
+            cursor: text;
+        }
+        .timeline-ev-title {
+            color: #f4f4f5;
+            font-size: 11.5px;
+            font-weight: 600;
+            font-family: 'Inter', sans-serif;
+            line-height: 14px;
+            pointer-events: auto;
+            cursor: text;
+            overflow-wrap: break-word;
+            word-break: break-word;
+        }
+        .timeline-ev-desc {
+            color: #9ca3af;
+            font-size: 10px;
+            font-family: 'Inter', sans-serif;
+            line-height: 13px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            pointer-events: none;
+        }
+        .timeline-ev-date:focus,
+        .timeline-ev-title:focus {
+            white-space: nowrap;
+            overflow: visible;
+            text-overflow: clip;
+            position: relative;
+            z-index: 20;
+            min-width: max-content;
+            background: rgba(15, 17, 21, 0.96) !important;
+            padding-left: 4px;
+            padding-right: 4px;
+        }
         
         #sidebar-navigator {
             position: fixed; right: 0; top: 0; height: 100%; width: 300px;
@@ -469,6 +536,7 @@
                 <input type="color" id="item-color-picker" class="w-6 h-5 bg-transparent border-0 p-0 cursor-pointer" value="#4ade80" title="Custom Color">
             </div>
         </div>
+        <button id="item-menu-add-timeline-event" class="text-green-400" style="display: none;">+ Add Event Here</button>
         <button id="item-menu-connect" class="text-indigo-400">Connect to...</button>
         <button id="item-menu-duplicate" class="text-cyan-400">Duplicate (Ctrl+D)</button>
         <button id="item-menu-copy-board" class="text-green-400">Send to Board...</button>
@@ -1087,7 +1155,7 @@
             draggedItemsList: [],
             activeDraggedIdSet: null,
             startX: 0, startY: 0, nodeStartX: 0, nodeStartY: 0, mouseX: 0, mouseY: 0,
-            contextTargetId: null, contextTimelineAnchor: null,
+            contextTargetId: null, contextTimelineAnchor: null, contextTimelineSide: null,
             lineStartId: null, lineStartAnchor: null,
             isConnectingFromMenu: false, menuConnectionStartId: null, menuConnectionStartAnchor: null,
             tempPathPoints: [], zIndexCounter: 10,
@@ -1406,6 +1474,39 @@
                 if (!state.contextTargetId) return;
                 const item = boardData.items.find(i => i.id === state.contextTargetId);
                 if (item) { item.locked = !item.locked; renderAll(); saveState(); updateSidebar(); }
+                hideMenus();
+            });
+
+            document.getElementById('item-menu-add-timeline-event').addEventListener('click', () => {
+                if (!state.contextTargetId) return;
+                const item = boardData.items.find(i => i.id === state.contextTargetId);
+                if (!item || item.type !== 'timeline' || item.locked || !state.contextTimelineAnchor || state.contextTimelineAnchor.kind !== 'spine') {
+                    hideMenus();
+                    return;
+                }
+                if (!Array.isArray(item.events)) item.events = [];
+                const palette = ['#4ade80', '#38bdf8', '#f59e0b', '#a855f7', '#f43f5e', '#22d3ee'];
+                const idx = item.events.length;
+                const newEv = {
+                    id: generateId(),
+                    date: 'DATE',
+                    title: 'NEW EVENT',
+                    desc: '',
+                    color: palette[idx % palette.length],
+                    position: Math.max(0, Math.min(1, Number(state.contextTimelineAnchor.position) || 0.5)),
+                    lineLength: 48,
+                    side: state.contextTimelineSide || (idx % 2 === 0 ? 'top' : 'bottom')
+                };
+                item.events.push(newEv);
+                const el = domItems.get(item.id);
+                if (el) {
+                    const tlCountEl = el.querySelector('.timeline-count-pill');
+                    if (tlCountEl) tlCountEl.textContent = `${item.events.length} EVT`;
+                    renderTimeline(el.querySelector('.timeline-svg'), item);
+                }
+                updateConnections(new Set([item.id]));
+                saveState();
+                updateSidebar();
                 hideMenus();
             });
 
@@ -2901,7 +3002,7 @@
                         </div>
                         ` : ''}
                     </div>
-                    <div class="node-content timeline-body pointer-events-auto"><svg class="timeline-svg block w-full h-full"></svg></div>
+                    <div class="node-content timeline-body pointer-events-auto"><svg class="timeline-svg block w-full h-full"></svg><div class="timeline-labels-layer"></div></div>
                     <div class="resize-handle pointer-events-auto"></div>
                 `;
                 if (!item.locked) {
@@ -2941,7 +3042,7 @@
                     if (tlBody) {
                         tlBody.addEventListener('dblclick', (e) => {
                             if (window.collabViewOnly || el._itemRef.locked) return;
-                            if (e.target.closest('.timeline-move-handle') || e.target.closest('.timeline-resize-handle')) return;
+                            if (e.target.closest('.editable') || e.target.closest('.timeline-move-handle') || e.target.closest('.timeline-resize-handle') || e.target.closest('.timeline-conn-anchor-handle')) return;
                             e.stopPropagation();
                             openTimelineModal(item.id);
                         });
@@ -3322,11 +3423,14 @@
         function renderTimeline(svgEl, itemData) {
             if (!svgEl) return;
             const parentEl = svgEl.parentElement;
+            const labelsLayer = parentEl ? parentEl.querySelector('.timeline-labels-layer') : null;
+            if (labelsLayer && labelsLayer.contains(document.activeElement)) return;
             const nodeEl = parentEl ? parentEl.closest('.theory-node') : null;
             const w = (parentEl && parentEl.clientWidth > 40) ? parentEl.clientWidth : (itemData.width || 560);
             const h = (parentEl && parentEl.clientHeight > 40) ? parentEl.clientHeight : Math.max(150, (itemData.height || 300) - 49);
             svgEl.innerHTML = '';
             svgEl.setAttribute('viewBox', `0 0 ${w} ${h}`);
+            if (labelsLayer) labelsLayer.innerHTML = '';
 
             const isHoriz = itemData.orientation !== 'vertical';
             const pad = isHoriz ? 34 : 28;
@@ -3485,33 +3589,42 @@
                 });
             };
 
+            const hasSpineAnchors = (boardData.connections || []).some(conn =>
+                conn && (
+                    (conn.source === itemData.id && conn.sourceAnchor && conn.sourceAnchor.kind === 'spine') ||
+                    (conn.target === itemData.id && conn.targetAnchor && conn.targetAnchor.kind === 'spine')
+                )
+            );
+
             const events = Array.isArray(itemData.events) ? itemData.events : [];
             if (events.length === 0) {
-                const emptyW = Math.min(w - 32, 270);
-                const emptyH = 30;
-                const emptyX = cx - emptyW / 2;
-                const emptyY = cy - emptyH / 2;
-                svgEl.appendChild(createSvgEl('rect', {
-                    x: emptyX, y: emptyY, width: emptyW, height: emptyH, rx: 6,
-                    fill: '#171a21', stroke: '#3f3f46', 'stroke-width': 1
-                }));
-                const emptyTxt = createSvgEl('text', {
-                    x: cx, y: cy + 4, 'text-anchor': 'middle',
-                    fill: '#a1a1aa', 'font-size': '10.5px',
-                    'font-family': 'Space Mono, monospace'
-                });
-                emptyTxt.textContent = itemData.locked ? 'NO EVENTS RECORDED' : 'NO EVENTS — CLICK EDIT OR DOUBLE-CLICK';
-                emptyTxt.style.pointerEvents = 'none';
-                svgEl.appendChild(emptyTxt);
+                if (!hasSpineAnchors) {
+                    const emptyW = Math.min(w - 32, 270);
+                    const emptyH = 30;
+                    const emptyX = cx - emptyW / 2;
+                    const emptyY = cy - emptyH / 2;
+                    svgEl.appendChild(createSvgEl('rect', {
+                        x: emptyX, y: emptyY, width: emptyW, height: emptyH, rx: 6,
+                        fill: '#171a21', stroke: '#3f3f46', 'stroke-width': 1
+                    }));
+                    const emptyTxt = createSvgEl('text', {
+                        x: cx, y: cy + 4, 'text-anchor': 'middle',
+                        fill: '#a1a1aa', 'font-size': '10.5px',
+                        'font-family': 'Space Mono, monospace'
+                    });
+                    emptyTxt.textContent = itemData.locked ? 'NO EVENTS RECORDED' : 'NO EVENTS — CLICK EDIT OR DOUBLE-CLICK';
+                    emptyTxt.style.pointerEvents = 'none';
+                    svgEl.appendChild(emptyTxt);
+                }
                 renderSpineConnectionPorts();
                 return;
             }
 
             const maxCardW = isHoriz
-                ? Math.min(196, Math.max(114, Math.floor(w * 0.34)))
+                ? Math.min(204, Math.max(114, Math.floor(w * 0.35)))
                 : Math.max(102, Math.floor(w / 2 - 32));
-            const maxTitleChars = Math.max(12, Math.floor((maxCardW - 26) / 6.7));
-            const maxDescChars = Math.max(14, Math.floor((maxCardW - 26) / 5.6));
+            const maxTitleChars = Math.max(12, Math.floor((maxCardW - 24) / 7.0));
+            const maxDescChars = Math.max(14, Math.floor((maxCardW - 24) / 5.6));
 
             events.forEach((ev, idx) => {
                 const pos = Math.max(0, Math.min(1, ev.position !== undefined ? Number(ev.position) : 0.5));
@@ -3528,9 +3641,9 @@
                 const maxTitleLen = titleLines.reduce((m, s) => Math.max(m, s.length), 0);
                 const maxDescLen = descLines.reduce((m, s) => Math.max(m, s.length), 0);
                 const estContentW = Math.max(
-                    maxTitleLen * 6.7 + 28,
-                    evDate ? (evDate.length * 6.1 + 42) : 0,
-                    maxDescLen * 5.6 + 28
+                    maxTitleLen * 7.1 + 26,
+                    evDate ? (evDate.length * 6.4 + 34) : 0,
+                    maxDescLen * 5.6 + 26
                 );
                 const cardW = Math.max(104, Math.min(maxCardW, Math.ceil(estContentW)));
                 const cardH = 8 + (evDate ? 18 : 0) + (titleLines.length * 14) + (descLines.length * 13) + 6;
@@ -3623,48 +3736,83 @@
                     fill: evColor
                 }));
 
-                let textTop = cardY + 8;
-                const textLeft = cardX + 12;
+                if (labelsLayer) {
+                    const isInlineEditable = !itemData.locked && !window.collabViewOnly;
+                    const textBox = document.createElement('div');
+                    textBox.className = 'timeline-card-text-box';
+                    textBox.style.left = `${cardX}px`;
+                    textBox.style.top = `${cardY}px`;
+                    textBox.style.width = `${cardW}px`;
+                    textBox.style.height = `${cardH}px`;
+                    textBox.dataset.id = itemData.id;
+                    textBox.dataset.eventId = ev.id;
 
-                if (evDate) {
-                    const pillW = Math.min(cardW - 20, Math.max(36, Math.ceil(evDate.length * 6.1 + 12)));
-                    group.appendChild(createSvgEl('rect', {
-                        x: textLeft, y: textTop, width: pillW, height: 14, rx: 3.5,
-                        fill: evColor, 'fill-opacity': '0.16',
-                        stroke: evColor, 'stroke-opacity': '0.35', 'stroke-width': '0.75'
-                    }));
-                    const dateTxt = createSvgEl('text', {
-                        x: textLeft + 6, y: textTop + 10,
-                        fill: evColor, 'font-size': '9.5px', 'font-weight': '700',
-                        'font-family': 'Space Mono, monospace'
-                    });
-                    dateTxt.textContent = evDate.toUpperCase().slice(0, 18);
-                    dateTxt.style.pointerEvents = 'none';
-                    group.appendChild(dateTxt);
-                    textTop += 18;
-                }
+                    const getLiveEventRef = () => {
+                        const liveItem = boardData.items.find(i => i.id === itemData.id) || itemData;
+                        const liveEv = (liveItem.events || []).find(e => e.id === ev.id) || ev;
+                        return { liveItem, liveEv };
+                    };
 
-                titleLines.forEach((lineStr, li) => {
-                    const tEl = createSvgEl('text', {
-                        x: textLeft, y: textTop + 10 + (li * 14),
-                        fill: '#f4f4f5', 'font-size': '11.5px', 'font-weight': '600',
-                        'font-family': 'Inter, sans-serif'
-                    });
-                    tEl.textContent = lineStr;
-                    tEl.style.pointerEvents = 'none';
-                    group.appendChild(tEl);
-                });
-                textTop += titleLines.length * 14;
+                    const wireInlineField = (fieldEl, fieldName, fallbackVal) => {
+                        if (!isInlineEditable) return;
+                        fieldEl.addEventListener('keydown', (ke) => {
+                            if (ke.key === 'Enter' || ke.key === 'Escape') {
+                                ke.preventDefault();
+                                fieldEl.blur();
+                            }
+                        });
+                        fieldEl.addEventListener('input', () => {
+                            if (window.collabViewOnly) return;
+                            const { liveEv } = getLiveEventRef();
+                            liveEv[fieldName] = fieldEl.innerText.replace(/\n/g, ' ').trim();
+                            syncLiveTextEdit();
+                        });
+                        fieldEl.addEventListener('blur', () => {
+                            if (window.collabViewOnly) return;
+                            const { liveItem, liveEv } = getLiveEventRef();
+                            const cleaned = fieldEl.innerText.replace(/\n/g, ' ').trim();
+                            liveEv[fieldName] = cleaned || fallbackVal;
+                            const liveEl = domItems.get(liveItem.id);
+                            renderTimeline(liveEl ? liveEl.querySelector('.timeline-svg') : svgEl, liveItem);
+                            updateConnections(new Set([liveItem.id]));
+                            saveState();
+                            updateSidebar();
+                        });
+                    };
 
-                if (descLines.length > 0) {
-                    const dEl = createSvgEl('text', {
-                        x: textLeft, y: textTop + 9,
-                        fill: '#9ca3af', 'font-size': '10px',
-                        'font-family': 'Inter, sans-serif'
-                    });
-                    dEl.textContent = descLines[0];
-                    dEl.style.pointerEvents = 'none';
-                    group.appendChild(dEl);
+                    if (evDate) {
+                        const dateEl = document.createElement('div');
+                        dateEl.className = `timeline-ev-date mono${isInlineEditable ? ' editable' : ''}`;
+                        dateEl.contentEditable = isInlineEditable ? 'true' : 'false';
+                        dateEl.spellcheck = false;
+                        dateEl.dataset.id = itemData.id;
+                        dateEl.dataset.eventId = ev.id;
+                        dateEl.style.color = evColor;
+                        dateEl.style.backgroundColor = `${evColor}29`;
+                        dateEl.style.border = `1px solid ${evColor}59`;
+                        dateEl.textContent = evDate.slice(0, 24);
+                        wireInlineField(dateEl, 'date', '');
+                        textBox.appendChild(dateEl);
+                    }
+
+                    const titleEl = document.createElement('div');
+                    titleEl.className = `timeline-ev-title${isInlineEditable ? ' editable' : ''}`;
+                    titleEl.contentEditable = isInlineEditable ? 'true' : 'false';
+                    titleEl.spellcheck = false;
+                    titleEl.dataset.id = itemData.id;
+                    titleEl.dataset.eventId = ev.id;
+                    titleEl.textContent = evTitle;
+                    wireInlineField(titleEl, 'title', 'NEW EVENT');
+                    textBox.appendChild(titleEl);
+
+                    if (evDesc) {
+                        const descEl = document.createElement('div');
+                        descEl.className = 'timeline-ev-desc';
+                        descEl.textContent = descLines[0] || evDesc;
+                        textBox.appendChild(descEl);
+                    }
+
+                    labelsLayer.appendChild(textBox);
                 }
 
                 // Layered spine anchor pin
@@ -4287,9 +4435,10 @@
             hideMenus();
             state.contextTargetId = null;
 
-            if (e.shiftKey && (e.target.classList.contains('timeline-move-handle') || e.target.classList.contains('timeline-resize-handle') || e.target.classList.contains('timeline-conn-anchor-handle'))) {
+            const shiftTlEvHit = e.shiftKey ? e.target.closest('.timeline-ev-date, .timeline-ev-title, .timeline-card-text-box') : null;
+            if (e.shiftKey && (shiftTlEvHit || e.target.classList.contains('timeline-move-handle') || e.target.classList.contains('timeline-resize-handle') || e.target.classList.contains('timeline-conn-anchor-handle'))) {
                 if (window.collabViewOnly) return;
-                const tlId = e.target.dataset.id;
+                const tlId = shiftTlEvHit ? shiftTlEvHit.dataset.id : e.target.dataset.id;
                 const tlEl = domItems.get(tlId);
                 const tlItem = boardData.items.find(i => i.id === tlId);
                 if (tlEl && tlItem && !tlItem.locked) {
@@ -4833,6 +4982,20 @@
                 state.contextTimelineAnchor = (item && item.type === 'timeline')
                     ? resolveTimelineAnchorFromWorldPoint(node, item, wPos.x, wPos.y, e.target)
                     : null;
+                state.contextTimelineSide = null;
+                if (item && item.type === 'timeline' && state.contextTimelineAnchor && state.contextTimelineAnchor.kind === 'spine') {
+                    const layout = getTimelineLayout(node, item);
+                    if (layout) {
+                        const sx = wPos.x - ((item.x || 0) + (layout.bodyOffsetX || 1));
+                        const sy = wPos.y - ((item.y || 0) + (layout.bodyOffsetY || 49));
+                        state.contextTimelineSide = (layout.isHoriz ? sy < layout.cy : sx < layout.cx) ? 'top' : 'bottom';
+                    }
+                }
+                const addTlEvBtn = document.getElementById('item-menu-add-timeline-event');
+                if (addTlEvBtn) {
+                    const showAddEv = !!(item && item.type === 'timeline' && !item.locked && state.contextTimelineAnchor && state.contextTimelineAnchor.kind === 'spine');
+                    addTlEvBtn.style.display = showAddEv ? 'flex' : 'none';
+                }
                 const connBtn = document.getElementById('item-menu-connect');
                 if (connBtn) {
                     const anchorDesc = state.contextTimelineAnchor ? describeTimelineAnchor(item, state.contextTimelineAnchor) : '';
@@ -5086,7 +5249,7 @@
                 const sIt = boardData.items.find(i => i.id === startId);
                 if (sEl && sIt) renderTimeline(sEl.querySelector('.timeline-svg'), sIt);
             }
-            if (conn.targetAnchor && conn.targetAnchor.kind === 'spine' && endId !== startId) {
+            if (conn.targetAnchor && conn.targetAnchor.kind === 'spine' && !(conn.sourceAnchor && conn.sourceAnchor.kind === 'spine' && endId === startId)) {
                 const tEl = domItems.get(endId);
                 const tIt = boardData.items.find(i => i.id === endId);
                 if (tEl && tIt) renderTimeline(tEl.querySelector('.timeline-svg'), tIt);
