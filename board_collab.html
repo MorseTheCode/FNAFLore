@@ -5048,11 +5048,7 @@
             if (type === 'frame') { item.width = 400; item.height = 400; item.title = 'Zone'; item.zIndex = 0; }
             if (type === 'timeline') {
                 item.width = 560; item.height = 320; item.title = 'Chronology'; item.orientation = 'horizontal';
-                item.events = [
-                    { id: generateId(), date: '1983', title: 'Opening Incident', desc: 'Initial report logged', position: 0.16, lineLength: 48, color: '#4ade80', side: 'top' },
-                    { id: generateId(), date: '1987', title: 'Investigation Shift', desc: 'Key testimony added', position: 0.50, lineLength: 48, color: '#38bdf8', side: 'bottom' },
-                    { id: generateId(), date: '1993', title: 'Facility Closure', desc: 'Records sealed', position: 0.84, lineLength: 48, color: '#f59e0b', side: 'top' }
-                ];
+                item.events = [];
             }
 
             boardData.items.push(item);
