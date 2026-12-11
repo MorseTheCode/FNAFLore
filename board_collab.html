@@ -428,6 +428,13 @@
         <button class="control-btn" id="mode-select" title="Select Box">
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 4"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect></svg>
         </button>
+        <button class="control-btn" id="mode-sketch-connect" title="Sketch Connect (Draw a connection between nodes)">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="5" cy="18" r="2.5"></circle>
+                <circle cx="19" cy="6" r="2.5"></circle>
+                <path d="M5 15.5 C 5 9, 19 15, 19 8.5"></path>
+            </svg>
+        </button>
         <button class="control-btn" id="mode-draw" title="Draw (Pencil)">
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19l7-7 3 3-7 7-3-3z"></path><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"></path><path d="M2 2l7.586 7.586"></path><circle cx="11" cy="11" r="2"></circle></svg>
         </button>
@@ -552,6 +559,7 @@
             <label class="text-xs text-zinc-400 mono">Line Settings</label>
             <select id="line-type-select" class="bg-zinc-800 text-white p-1.5 rounded text-sm w-full border border-zinc-700 outline-none">
                 <option value="solid">Solid Thread</option>
+                <option value="straight">Straight</option>
                 <option value="dotted">Dotted</option>
                 <option value="arrow">Arrow</option>
                 <option value="orthogonal">Orthogonal</option>
@@ -564,6 +572,7 @@
             <input type="text" id="line-label-input" class="bg-zinc-800 text-white p-1.5 rounded text-sm w-full border border-zinc-700 outline-none" placeholder="e.g. Is Related To">
             <button id="line-reverse-btn" class="w-full text-center p-1.5 mt-1 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 rounded text-sm text-white">Reverse Arrow</button>
             <button id="line-mirror-btn" class="w-full text-center p-1.5 mt-1 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 rounded text-sm text-white">Mirror Curve</button>
+            <button id="line-reset-shape-btn" class="hidden w-full text-center p-1.5 mt-1 bg-zinc-800 hover:bg-zinc-700 border border-amber-600/60 rounded text-sm text-amber-300">Reset Custom Shape</button>
         </div>
         <button id="line-menu-delete" style="color: #f87171;">Delete Connection</button>
     </div>
@@ -1143,6 +1152,7 @@
             cursorMode: 'move',
             isDragging: false, isPanning: false, isResizing: false,
             isDrawingLine: false, isSelecting: false, isErasing: false, isFreehand: false,
+            isSketchConnecting: false, sketchPoints: [], sketchStartEndpoint: null,
             isMovingTimelineEvent: false, isResizingTimelineEvent: false,
             isMovingTimelineConnAnchor: false,
             timelineTargetId: null, timelineEventId: null, timelineIsAlt: false,
@@ -1306,6 +1316,7 @@
             
             document.getElementById('mode-move').addEventListener('click', () => setMode('move'));
             document.getElementById('mode-select').addEventListener('click', () => setMode('select'));
+            document.getElementById('mode-sketch-connect').addEventListener('click', () => setMode('sketch-connect'));
             document.getElementById('mode-draw').addEventListener('click', () => setMode('draw'));
             document.getElementById('mode-erase').addEventListener('click', () => setMode('erase'));
 
@@ -1556,6 +1567,12 @@
                     else delete conn.sourceAnchor;
                     if (tempAnchor) conn.targetAnchor = tempAnchor;
                     else delete conn.targetAnchor;
+                    if (Array.isArray(conn.waypoints) && conn.waypoints.length > 0) {
+                        conn.waypoints = conn.waypoints.slice().reverse().map(w => ({
+                            u: Number((1 - (w.u || 0)).toFixed(4)),
+                            v: Number((-(w.v || 0)).toFixed(4))
+                        }));
+                    }
                     [conn.source, conn.target].forEach(nid => {
                         const nEl = domItems.get(nid);
                         const nIt = boardData.items.find(i => i.id === nid);
@@ -1569,9 +1586,25 @@
                 const conn = boardData.connections.find(c => c.id === state.contextTargetId);
                 if (conn) {
                     conn.mirrored = !conn.mirrored;
+                    if (Array.isArray(conn.waypoints) && conn.waypoints.length > 0) {
+                        conn.waypoints = conn.waypoints.map(w => ({
+                            u: w.u,
+                            v: Number((-(w.v || 0)).toFixed(4))
+                        }));
+                    }
                     const mBtn = document.getElementById('line-mirror-btn');
                     mBtn.classList.toggle('border-green-500', !!conn.mirrored);
                     mBtn.classList.toggle('text-green-400', !!conn.mirrored);
+                    updateConnections(); saveState();
+                }
+            });
+            document.getElementById('line-reset-shape-btn').addEventListener('click', () => {
+                if (!state.contextTargetId) return;
+                const conn = boardData.connections.find(c => c.id === state.contextTargetId);
+                if (conn) {
+                    delete conn.waypoints;
+                    delete conn.customRoute;
+                    document.getElementById('line-reset-shape-btn').classList.add('hidden');
                     updateConnections(); saveState();
                 }
             });
@@ -3066,7 +3099,7 @@
 
             el.addEventListener('mousedown', (e) => {
                 if (e.button !== 0) return;
-                if (state.isConnectingFromMenu) return;
+                if (state.isConnectingFromMenu || state.cursorMode === 'sketch-connect') return;
                 if (
                     e.target.closest('.editable') || 
                     e.target.closest('.resize-handle') || 
@@ -4002,6 +4035,8 @@
                 const mBtn = document.getElementById('line-mirror-btn');
                 mBtn.classList.toggle('border-green-500', !!conn.mirrored);
                 mBtn.classList.toggle('text-green-400', !!conn.mirrored);
+                const resetBtn = document.getElementById('line-reset-shape-btn');
+                if (resetBtn) resetBtn.classList.toggle('hidden', !(Array.isArray(conn.waypoints) && conn.waypoints.length > 0));
                 
                 handleSelect(conn.id, 'line', false);
                 showMenu(lineMenu, e.clientX, e.clientY);
@@ -4053,7 +4088,7 @@
 
         function findBezierBorderTs(x1, y1, cx1, cy1, cx2, cy2, x2, y2, sW, sH, tW, tH) {
             let tStart = 0;
-            for (let t = 0.01; t <= 0.99; t += 0.01) {
+            for (let t = 0.005; t <= 0.995; t += 0.005) {
                 const pt = evalCubicBezier(x1, y1, cx1, cy1, cx2, cy2, x2, y2, t);
                 if (Math.abs(pt.x - x1) >= sW / 2 + 2 || Math.abs(pt.y - y1) >= sH / 2 + 2) {
                     tStart = t;
@@ -4062,7 +4097,7 @@
             }
             let tEnd = 1;
             let endPt = { x: x2, y: y2, dx: x2 >= x1 ? 1 : -1, dy: 0 };
-            for (let t = 0.99; t >= tStart; t -= 0.01) {
+            for (let t = 0.995; t >= tStart; t -= 0.005) {
                 const pt = evalCubicBezier(x1, y1, cx1, cy1, cx2, cy2, x2, y2, t);
                 if (Math.abs(pt.x - x2) >= tW / 2 + 2 || Math.abs(pt.y - y2) >= tH / 2 + 2) {
                     tEnd = t;
@@ -4071,6 +4106,333 @@
                 }
             }
             return { tStart, tEnd, endPt };
+        }
+
+        function computeConnectionBezierControlPoints(x1, y1, x2, y2, sBoxW, sBoxH, tBoxW, tBoxH, mirrored) {
+            const dx = x2 - x1;
+            const dy = y2 - y1;
+            const absDx = Math.abs(dx);
+            const absDy = Math.abs(dy);
+            if (mirrored) {
+                const dirX = dx >= 0 ? 1 : -1;
+                const axisRatio = Math.min(1, absDx / 220);
+                const crossRatio = Math.min(1, absDy / 420);
+                const sizeDiffRatio = Math.min(1, Math.abs(sBoxW - tBoxW) / 260);
+                const curveFactor = Math.min(0.98, 0.65 + 0.23 * axisRatio + 0.06 * crossRatio + 0.04 * sizeDiffRatio);
+                const handleX = absDx * curveFactor;
+                return { cx1: x1 + dirX * handleX, cy1: y1, cx2: x2 - dirX * handleX, cy2: y2 };
+            }
+            const dirY = dy >= 0 ? 1 : -1;
+            const axisRatio = Math.min(1, absDy / 220);
+            const crossRatio = Math.min(1, absDx / 420);
+            const sizeDiffRatio = Math.min(1, Math.abs(sBoxH - tBoxH) / 260);
+            const curveFactor = Math.min(0.98, 0.65 + 0.23 * axisRatio + 0.06 * crossRatio + 0.04 * sizeDiffRatio);
+            const handleY = absDy * curveFactor;
+            return { cx1: x1, cy1: y1 + dirY * handleY, cx2: x2, cy2: y2 - dirY * handleY };
+        }
+
+        function clipLineToRectBorder(cx, cy, w, h, tx, ty) {
+            const dx = tx - cx;
+            const dy = ty - cy;
+            if ((Math.abs(dx) < 0.001 && Math.abs(dy) < 0.001) || (w <= 0 && h <= 0)) {
+                return { x: cx, y: cy };
+            }
+            const hw = w > 0 ? w / 2 + 2 : 0;
+            const hh = h > 0 ? h / 2 + 2 : 0;
+            if (hw === 0 && hh === 0) return { x: cx, y: cy };
+            let t = 1;
+            if (Math.abs(dx) > 0.0001 && hw > 0) t = Math.min(t, hw / Math.abs(dx));
+            if (Math.abs(dy) > 0.0001 && hh > 0) t = Math.min(t, hh / Math.abs(dy));
+            return { x: cx + dx * t, y: cy + dy * t };
+        }
+
+        function reconstructCustomWaypoints(x1, y1, x2, y2, waypoints) {
+            const dx = x2 - x1;
+            const dy = y2 - y1;
+            const pts = [{ x: x1, y: y1 }];
+            for (let i = 0; i < waypoints.length; i++) {
+                const w = waypoints[i];
+                if (!w || typeof w.u !== 'number' || typeof w.v !== 'number') continue;
+                pts.push({
+                    x: x1 + w.u * dx + w.v * (-dy),
+                    y: y1 + w.u * dy + w.v * dx
+                });
+            }
+            pts.push({ x: x2, y: y2 });
+            return pts;
+        }
+
+        function snapPolylineOrthogonal(pts) {
+            if (!pts || pts.length < 2) return pts ? pts.slice() : [];
+            if (pts.length === 2) {
+                const p0 = pts[0], p1 = pts[1];
+                if (Math.abs(p1.x - p0.x) < 2 || Math.abs(p1.y - p0.y) < 2) return [p0, p1];
+                const midY = (p0.y + p1.y) / 2;
+                return [p0, { x: p0.x, y: midY }, { x: p1.x, y: midY }, p1];
+            }
+            const p0 = pts[0];
+            const pn = pts[pts.length - 1];
+            let cur = { x: p0.x, y: p0.y };
+            const out = [{ x: cur.x, y: cur.y }];
+            let horiz = Math.abs(pts[1].x - p0.x) >= Math.abs(pts[1].y - p0.y);
+
+            for (let i = 1; i < pts.length - 1; i++) {
+                const pt = pts[i];
+                const isLastIntermediate = (i === pts.length - 2);
+                let nx = cur.x;
+                let ny = cur.y;
+                if (horiz) {
+                    if (isLastIntermediate && Math.abs(pn.y - cur.y) >= Math.abs(pn.x - cur.x) * 0.35) {
+                        nx = pn.x;
+                    } else {
+                        nx = pt.x;
+                    }
+                } else {
+                    if (isLastIntermediate && Math.abs(pn.x - cur.x) >= Math.abs(pn.y - cur.y) * 0.35) {
+                        ny = pn.y;
+                    } else {
+                        ny = pt.y;
+                    }
+                }
+                if (Math.hypot(nx - cur.x, ny - cur.y) >= 2) {
+                    cur = { x: nx, y: ny };
+                    out.push(cur);
+                }
+                horiz = !horiz;
+            }
+
+            if (Math.abs(pn.x - cur.x) >= 1 && Math.abs(pn.y - cur.y) >= 1) {
+                if (horiz) {
+                    out.push({ x: pn.x, y: cur.y });
+                } else {
+                    out.push({ x: cur.x, y: pn.y });
+                }
+            }
+            out.push({ x: pn.x, y: pn.y });
+
+            // Collapse colinear / duplicate points while preserving endpoints
+            const clean = [out[0]];
+            for (let i = 1; i < out.length; i++) {
+                const prev = clean[clean.length - 1];
+                const curr = out[i];
+                if (Math.hypot(curr.x - prev.x, curr.y - prev.y) < 1 && i < out.length - 1) continue;
+                clean.push(curr);
+                while (clean.length >= 3) {
+                    const a = clean[clean.length - 3];
+                    const b = clean[clean.length - 2];
+                    const c = clean[clean.length - 1];
+                    const sameX = Math.abs(a.x - b.x) < 0.5 && Math.abs(b.x - c.x) < 0.5;
+                    const sameY = Math.abs(a.y - b.y) < 0.5 && Math.abs(b.y - c.y) < 0.5;
+                    if (sameX || sameY) {
+                        clean.splice(clean.length - 2, 1);
+                    } else {
+                        break;
+                    }
+                }
+            }
+            return clean;
+        }
+
+        function buildCatmullRomSegments(pts) {
+            const segments = [];
+            if (!pts || pts.length < 2) return segments;
+            for (let i = 0; i < pts.length - 1; i++) {
+                const p0 = i > 0 ? pts[i - 1] : pts[0];
+                const p1 = pts[i];
+                const p2 = pts[i + 1];
+                const p3 = i + 2 < pts.length ? pts[i + 2] : pts[pts.length - 1];
+                const segLen = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+                let tx1 = (p2.x - p0.x) / 6;
+                let ty1 = (p2.y - p0.y) / 6;
+                let tx2 = (p3.x - p1.x) / 6;
+                let ty2 = (p3.y - p1.y) / 6;
+                const maxH = segLen * 0.45;
+                const h1 = Math.hypot(tx1, ty1);
+                if (h1 > maxH && h1 > 0.001) {
+                    tx1 *= maxH / h1;
+                    ty1 *= maxH / h1;
+                }
+                const h2 = Math.hypot(tx2, ty2);
+                if (h2 > maxH && h2 > 0.001) {
+                    tx2 *= maxH / h2;
+                    ty2 *= maxH / h2;
+                }
+                segments.push({
+                    x0: p1.x, y0: p1.y,
+                    cx1: p1.x + tx1, cy1: p1.y + ty1,
+                    cx2: p2.x - tx2, cy2: p2.y - ty2,
+                    x1: p2.x, y1: p2.y
+                });
+            }
+            return segments;
+        }
+
+        function samplePolylineMidpoint(pts) {
+            if (!pts || pts.length === 0) return { x: 0, y: 0 };
+            if (pts.length === 1) return { x: pts[0].x, y: pts[0].y };
+            let total = 0;
+            const lens = [];
+            for (let i = 0; i < pts.length - 1; i++) {
+                const d = Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y);
+                lens.push(d);
+                total += d;
+            }
+            const half = total / 2;
+            let acc = 0;
+            for (let i = 0; i < lens.length; i++) {
+                if (acc + lens[i] >= half && lens[i] > 0.001) {
+                    const u = (half - acc) / lens[i];
+                    return { x: lerp(pts[i].x, pts[i + 1].x, u), y: lerp(pts[i].y, pts[i + 1].y, u) };
+                }
+                acc += lens[i];
+            }
+            const m = Math.floor(pts.length / 2);
+            return { x: pts[m].x, y: pts[m].y };
+        }
+
+        function trimPolylineToBorders(pts, x1, y1, sW, sH, x2, y2, tW, tH) {
+            const insideStart = (p) => sW > 0 && sH > 0 && Math.abs(p.x - x1) < sW / 2 + 2 && Math.abs(p.y - y1) < sH / 2 + 2;
+            const insideEnd = (p) => tW > 0 && tH > 0 && Math.abs(p.x - x2) < tW / 2 + 2 && Math.abs(p.y - y2) < tH / 2 + 2;
+            let work = pts.map(p => ({ x: p.x, y: p.y }));
+
+            // Trim start inside source box
+            if (sW > 0 && sH > 0) {
+                let firstOut = -1;
+                for (let i = 0; i < work.length; i++) {
+                    if (!insideStart(work[i])) { firstOut = i; break; }
+                }
+                if (firstOut > 0) {
+                    const a = work[firstOut - 1], b = work[firstOut];
+                    let lo = 0, hi = 1;
+                    for (let k = 0; k < 14; k++) {
+                        const mid = (lo + hi) / 2;
+                        const mp = { x: lerp(a.x, b.x, mid), y: lerp(a.y, b.y, mid) };
+                        if (insideStart(mp)) lo = mid; else hi = mid;
+                    }
+                    const cross = { x: lerp(a.x, b.x, hi), y: lerp(a.y, b.y, hi) };
+                    work = [cross, ...work.slice(firstOut)];
+                } else if (firstOut === -1 && work.length >= 2) {
+                    work[0] = clipLineToRectBorder(x1, y1, sW, sH, x2, y2);
+                }
+            }
+
+            // Trim end inside target box
+            if (tW > 0 && tH > 0 && work.length >= 2) {
+                let lastOut = -1;
+                for (let i = work.length - 1; i >= 0; i--) {
+                    if (!insideEnd(work[i])) { lastOut = i; break; }
+                }
+                if (lastOut >= 0 && lastOut < work.length - 1) {
+                    const a = work[lastOut], b = work[lastOut + 1];
+                    let lo = 0, hi = 1;
+                    for (let k = 0; k < 14; k++) {
+                        const mid = (lo + hi) / 2;
+                        const mp = { x: lerp(a.x, b.x, mid), y: lerp(a.y, b.y, mid) };
+                        if (insideEnd(mp)) hi = mid; else lo = mid;
+                    }
+                    const cross = { x: lerp(a.x, b.x, lo), y: lerp(a.y, b.y, lo) };
+                    work = [...work.slice(0, lastOut + 1), cross];
+                } else if (lastOut === -1 && work.length >= 2) {
+                    work[work.length - 1] = clipLineToRectBorder(x2, y2, tW, tH, x1, y1);
+                }
+            }
+
+            if (work.length < 2) {
+                work = [
+                    clipLineToRectBorder(x1, y1, sW, sH, x2, y2),
+                    clipLineToRectBorder(x2, y2, tW, tH, x1, y1)
+                ];
+            }
+            const last = work[work.length - 1];
+            const prev = work[work.length - 2];
+            const endPt = { x: last.x, y: last.y, dx: last.x - prev.x, dy: last.y - prev.y };
+            const midPt = samplePolylineMidpoint(work);
+            return { pts: work, endPt, midPt };
+        }
+
+        function trimMultiCubicToBorders(segments, x1, y1, sW, sH, x2, y2, tW, tH) {
+            const insideStart = (p) => sW > 0 && sH > 0 && Math.abs(p.x - x1) < sW / 2 + 2 && Math.abs(p.y - y1) < sH / 2 + 2;
+            const insideEnd = (p) => tW > 0 && tH > 0 && Math.abs(p.x - x2) < tW / 2 + 2 && Math.abs(p.y - y2) < tH / 2 + 2;
+            let segs = segments.map(s => ({ ...s }));
+
+            if (sW > 0 && sH > 0 && segs.length > 0) {
+                let foundStart = false;
+                for (let idx = 0; idx < segs.length; idx++) {
+                    const s = segs[idx];
+                    for (let t = 0.01; t <= 1.0001; t += 0.01) {
+                        const tt = Math.min(1, t);
+                        const pt = evalCubicBezier(s.x0, s.y0, s.cx1, s.cy1, s.cx2, s.cy2, s.x1, s.y1, tt);
+                        if (!insideStart(pt)) {
+                            const [q0x, q0y, q1x, q1y, q2x, q2y, q3x, q3y] = sliceCubicBezier(s.x0, s.y0, s.cx1, s.cy1, s.cx2, s.cy2, s.x1, s.y1, tt, 1);
+                            segs = [{ x0: q0x, y0: q0y, cx1: q1x, cy1: q1y, cx2: q2x, cy2: q2y, x1: q3x, y1: q3y }, ...segs.slice(idx + 1)];
+                            foundStart = true;
+                            break;
+                        }
+                    }
+                    if (foundStart) break;
+                }
+            }
+
+            let endPt = { x: x2, y: y2, dx: x2 >= x1 ? 1 : -1, dy: 0 };
+            if (tW > 0 && tH > 0 && segs.length > 0) {
+                let foundEnd = false;
+                for (let idx = segs.length - 1; idx >= 0; idx--) {
+                    const s = segs[idx];
+                    for (let t = 0.99; t >= 0; t -= 0.01) {
+                        const tt = Math.max(0, t);
+                        const pt = evalCubicBezier(s.x0, s.y0, s.cx1, s.cy1, s.cx2, s.cy2, s.x1, s.y1, tt);
+                        if (!insideEnd(pt)) {
+                            const [q0x, q0y, q1x, q1y, q2x, q2y, q3x, q3y] = sliceCubicBezier(s.x0, s.y0, s.cx1, s.cy1, s.cx2, s.cy2, s.x1, s.y1, 0, Math.max(0.01, tt));
+                            segs = [...segs.slice(0, idx), { x0: q0x, y0: q0y, cx1: q1x, cy1: q1y, cx2: q2x, cy2: q2y, x1: q3x, y1: q3y }];
+                            endPt = pt;
+                            foundEnd = true;
+                            break;
+                        }
+                    }
+                    if (foundEnd) break;
+                }
+                if (!foundEnd && segs.length > 0) {
+                    const last = segs[segs.length - 1];
+                    endPt = evalCubicBezier(last.x0, last.y0, last.cx1, last.cy1, last.cx2, last.cy2, last.x1, last.y1, 1);
+                }
+            } else if (segs.length > 0) {
+                const last = segs[segs.length - 1];
+                endPt = evalCubicBezier(last.x0, last.y0, last.cx1, last.cy1, last.cx2, last.cy2, last.x1, last.y1, 1);
+            }
+
+            const samplePts = [];
+            for (let i = 0; i < segs.length; i++) {
+                const s = segs[i];
+                for (let k = (i === 0 ? 0 : 1); k <= 8; k++) {
+                    const p = evalCubicBezier(s.x0, s.y0, s.cx1, s.cy1, s.cx2, s.cy2, s.x1, s.y1, k / 8);
+                    samplePts.push({ x: p.x, y: p.y });
+                }
+            }
+            const midPt = samplePts.length > 0 ? samplePolylineMidpoint(samplePts) : { x: (x1 + x2) / 2, y: (y1 + y2) / 2 };
+            return { segments: segs, endPt, midPt };
+        }
+
+        function applyConnectionArrowhead(connId, connLayer, arrow, color, thickness, arrowPt) {
+            if (!arrow) {
+                arrow = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
+                arrow.classList.add(`arrow-${connId}`, 'pointer-events-none');
+                connLayer.appendChild(arrow);
+                domArrows.set(connId, arrow);
+            } else if (arrow.parentNode !== connLayer) {
+                connLayer.appendChild(arrow);
+            }
+            arrow.setAttribute('fill', color);
+            const size = parseInt(thickness) * 3 + 6;
+            const len = Math.sqrt(arrowPt.dx * arrowPt.dx + arrowPt.dy * arrowPt.dy) || 1;
+            const tDirX = arrowPt.dx / len;
+            const tDirY = arrowPt.dy / len;
+            const backX = arrowPt.x - tDirX * size;
+            const backY = arrowPt.y - tDirY * size;
+            const perpX = -tDirY * size * 0.6;
+            const perpY = tDirX * size * 0.6;
+            const pts = `${arrowPt.x},${arrowPt.y} ${backX + perpX},${backY + perpY} ${backX - perpX},${backY - perpY}`;
+            arrow.setAttribute('points', pts);
+            return { size, tDirX, tDirY };
         }
 
         function updateConnectionHighlights() {
@@ -4195,14 +4557,13 @@
                 const tBoxH = tGeom.h;
                 const cpX1 = x1 + (x2 - x1) / 2;
                 const cpY1 = y1 + (y2 - y1) / 2;
-                const cx1 = connData.mirrored ? cpX1 : x1;
-                const cy1 = connData.mirrored ? y1 : cpY1;
-                const cx2 = connData.mirrored ? cpX1 : x2;
-                const cy2 = connData.mirrored ? y2 : cpY1;
+                const { cx1, cy1, cx2, cy2 } = computeConnectionBezierControlPoints(x1, y1, x2, y2, sBoxW, sBoxH, tBoxW, tBoxH, !!connData.mirrored);
 
                 const thickness = connData.thickness || 2;
                 const color = connData.color || '#4ade80';
                 const connLayer = getConnLayer(connData);
+                let labelX = cpX1;
+                let labelY = y1 + (y2 - y1) / 2 - 8;
 
                 path.setAttribute('stroke', color);
                 path.setAttribute('stroke-width', thickness);
@@ -4214,32 +4575,70 @@
                 }
 
                 let arrow = domArrows.get(connId);
-                if (connData.type === 'arrow') {
-                    if (!arrow) {
-                        arrow = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
-                        arrow.classList.add(`arrow-${connId}`, 'pointer-events-none');
-                        connLayer.appendChild(arrow);
-                        domArrows.set(connId, arrow);
-                    } else if (arrow.parentNode !== connLayer) {
-                        connLayer.appendChild(arrow);
-                    }
-                    arrow.setAttribute('fill', color);
+                const hasCustomWaypoints = Array.isArray(connData.waypoints) && connData.waypoints.length > 0 && connData.type !== 'straight';
 
+                if (hasCustomWaypoints) {
+                    const rawPts = reconstructCustomWaypoints(x1, y1, x2, y2, connData.waypoints);
+                    if (connData.type === 'orthogonal' || connData.customRoute === 'orthogonal') {
+                        const orthPts = snapPolylineOrthogonal(rawPts);
+                        const trimmed = trimPolylineToBorders(orthPts, x1, y1, sBoxW, sBoxH, x2, y2, tBoxW, tBoxH);
+                        const polyPts = trimmed.pts;
+                        if (connData.type === 'arrow') {
+                            const { size, tDirX, tDirY } = applyConnectionArrowhead(connId, connLayer, arrow, color, thickness, trimmed.endPt);
+                            const lastIdx = polyPts.length - 1;
+                            polyPts[lastIdx] = {
+                                x: polyPts[lastIdx].x - tDirX * (size / 2),
+                                y: polyPts[lastIdx].y - tDirY * (size / 2)
+                            };
+                        } else if (arrow) {
+                            arrow.remove(); domArrows.delete(connId);
+                        }
+                        const d = polyPts.map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
+                        path.setAttribute('d', d);
+                        hitbox.setAttribute('d', d);
+                        labelX = trimmed.midPt.x;
+                        labelY = trimmed.midPt.y - 8;
+                    } else {
+                        const segs = buildCatmullRomSegments(rawPts);
+                        const trimmed = trimMultiCubicToBorders(segs, x1, y1, sBoxW, sBoxH, x2, y2, tBoxW, tBoxH);
+                        const outSegs = trimmed.segments;
+                        if (connData.type === 'arrow' && outSegs.length > 0) {
+                            const { size, tDirX, tDirY } = applyConnectionArrowhead(connId, connLayer, arrow, color, thickness, trimmed.endPt);
+                            const lastSeg = outSegs[outSegs.length - 1];
+                            lastSeg.x1 = lastSeg.x1 - tDirX * (size / 2);
+                            lastSeg.y1 = lastSeg.y1 - tDirY * (size / 2);
+                        } else if (arrow) {
+                            arrow.remove(); domArrows.delete(connId);
+                        }
+                        let d = '';
+                        if (outSegs.length > 0) {
+                            d = `M ${outSegs[0].x0} ${outSegs[0].y0}`;
+                            for (let sIdx = 0; sIdx < outSegs.length; sIdx++) {
+                                const seg = outSegs[sIdx];
+                                d += ` C ${seg.cx1} ${seg.cy1}, ${seg.cx2} ${seg.cy2}, ${seg.x1} ${seg.y1}`;
+                            }
+                        } else {
+                            d = `M ${x1} ${y1} L ${x2} ${y2}`;
+                        }
+                        path.setAttribute('d', d);
+                        hitbox.setAttribute('d', d);
+                        labelX = trimmed.midPt.x;
+                        labelY = trimmed.midPt.y - 8;
+                    }
+                } else if (connData.type === 'straight') {
+                    if (arrow) { arrow.remove(); domArrows.delete(connId); }
+                    const pStart = clipLineToRectBorder(x1, y1, sBoxW, sBoxH, x2, y2);
+                    const pEnd = clipLineToRectBorder(x2, y2, tBoxW, tBoxH, x1, y1);
+                    const d = `M ${pStart.x} ${pStart.y} L ${pEnd.x} ${pEnd.y}`;
+                    path.setAttribute('d', d);
+                    hitbox.setAttribute('d', d);
+                    labelX = (pStart.x + pEnd.x) / 2;
+                    labelY = (pStart.y + pEnd.y) / 2 - 8;
+
+                } else if (connData.type === 'arrow') {
                     const size = parseInt(thickness) * 3 + 6;
                     const { tStart, tEnd, endPt } = findBezierBorderTs(x1, y1, cx1, cy1, cx2, cy2, x2, y2, sBoxW, sBoxH, tBoxW, tBoxH);
-                    const arrowX = endPt.x;
-                    const arrowY = endPt.y;
-                    const len = Math.sqrt(endPt.dx * endPt.dx + endPt.dy * endPt.dy) || 1;
-                    const tDirX = endPt.dx / len;
-                    const tDirY = endPt.dy / len;
-
-                    const backX = arrowX - tDirX * size;
-                    const backY = arrowY - tDirY * size;
-                    const perpX = -tDirY * size * 0.6;
-                    const perpY = tDirX * size * 0.6;
-
-                    const pts = `${arrowX},${arrowY} ${backX + perpX},${backY + perpY} ${backX - perpX},${backY - perpY}`;
-                    arrow.setAttribute('points', pts);
+                    const { tDirX, tDirY } = applyConnectionArrowhead(connId, connLayer, arrow, color, thickness, endPt);
 
                     const [q0x, q0y, q1x, q1y, q2x, q2y, q3x, q3y] = sliceCubicBezier(x1, y1, cx1, cy1, cx2, cy2, x2, y2, tStart, tEnd);
                     const centerX = q3x - tDirX * (size / 2);
@@ -4299,8 +4698,8 @@
                         connLayer.appendChild(label);
                     }
                     label.textContent = connData.label;
-                    label.setAttribute('x', cpX1);
-                    label.setAttribute('y', y1 + (y2 - y1) / 2 - 8);
+                    label.setAttribute('x', labelX);
+                    label.setAttribute('y', labelY);
                 } else if (label) {
                     label.remove();
                     domLabels.delete(connId);
@@ -4325,12 +4724,7 @@
                     const y2 = (targetSnapGeom ? targetSnapGeom.y : state.mouseY) + 10000;
                     const tBoxW = targetSnapGeom ? targetSnapGeom.w : 0;
                     const tBoxH = targetSnapGeom ? targetSnapGeom.h : 0;
-                    const cpX1 = x1 + (x2 - x1) / 2;
-                    const cpY1 = y1 + (y2 - y1) / 2;
-                    const cx1 = tempTask.previewMirrored ? cpX1 : x1;
-                    const cy1 = tempTask.previewMirrored ? y1 : cpY1;
-                    const cx2 = tempTask.previewMirrored ? cpX1 : x2;
-                    const cy2 = tempTask.previewMirrored ? y2 : cpY1;
+                    const { cx1, cy1, cx2, cy2 } = computeConnectionBezierControlPoints(x1, y1, x2, y2, sGeom.w, sGeom.h, tBoxW, tBoxH, !!tempTask.previewMirrored);
                     const { tStart, tEnd } = findBezierBorderTs(x1, y1, cx1, cy1, cx2, cy2, x2, y2, sGeom.w, sGeom.h, tBoxW, tBoxH);
                     const [q0x, q0y, q1x, q1y, q2x, q2y, q3x, q3y] = sliceCubicBezier(x1, y1, cx1, cy1, cx2, cy2, x2, y2, tStart, tEnd);
                     tempLine.setAttribute('d', `M ${q0x} ${q0y} C ${q1x} ${q1y}, ${q2x} ${q2y}, ${q3x} ${q3y}`);
@@ -4384,6 +4778,14 @@
                 conn.color = document.getElementById('line-color-input').value;
                 conn.thickness = document.getElementById('line-thickness-input').value;
                 conn.label = document.getElementById('line-label-input').value;
+                if (conn.type === 'straight') {
+                    delete conn.waypoints;
+                    delete conn.customRoute;
+                } else if (Array.isArray(conn.waypoints) && conn.waypoints.length > 0) {
+                    conn.customRoute = conn.type === 'orthogonal' ? 'orthogonal' : 'curved';
+                }
+                const resetBtn = document.getElementById('line-reset-shape-btn');
+                if (resetBtn) resetBtn.classList.toggle('hidden', !(Array.isArray(conn.waypoints) && conn.waypoints.length > 0));
                 [conn.source, conn.target].forEach(nid => {
                     const nEl = domItems.get(nid);
                     const nIt = boardData.items.find(i => i.id === nid);
@@ -4404,23 +4806,495 @@
             drawingsLayer.appendChild(path);
         }
 
+        function getModeCursor(mode) {
+            if (mode === 'move') return 'grab';
+            if (mode === 'select' || mode === 'sketch-connect') return 'crosshair';
+            return 'none';
+        }
+
         function setMode(mode) {
             state.cursorMode = mode;
-            ['move', 'select', 'draw', 'erase'].forEach(m => {
+            ['move', 'select', 'sketch-connect', 'draw', 'erase'].forEach(m => {
                 const btn = document.getElementById(`mode-${m}`);
                 if (btn) btn.classList.remove('tool-active');
             });
-            document.getElementById(`mode-${mode}`).classList.add('tool-active');
+            const activeBtn = document.getElementById(`mode-${mode}`);
+            if (activeBtn) activeBtn.classList.add('tool-active');
             drawOptions.classList.toggle('hidden', mode !== 'draw');
-            container.style.cursor = mode === 'move' ? 'grab' : (mode === 'select' ? 'crosshair' : 'none');
+            container.style.cursor = getModeCursor(mode);
             pencilCursor.style.display = mode === 'draw' ? 'block' : 'none';
             eraserCursor.style.display = mode === 'erase' ? 'block' : 'none';
+            if (mode !== 'sketch-connect') {
+                state.isSketchConnecting = false;
+                state.sketchPoints = [];
+                state.sketchStartEndpoint = null;
+                if (typeof clearSketchPreview === 'function') clearSketchPreview();
+            }
             clearSelection();
         }
 
         function toggleSnap() {
             state.snapToGrid = !state.snapToGrid;
             document.getElementById('btn-snap').classList.toggle('tool-active', state.snapToGrid);
+        }
+
+        function getNodeGeometryForEndpoint(item, el, anchor = null) {
+            if (!item || !el) return null;
+            if (anchor && item.type === 'timeline') {
+                return getTimelineAnchorWorldGeometry(el, item, anchor, { x: item.x, y: item.y });
+            }
+            const w = el.offsetWidth || item.width || 24;
+            const h = el.offsetHeight || item.height || 24;
+            return { x: item.x + w / 2, y: item.y + h / 2, w, h, boxX: item.x, boxY: item.y };
+        }
+
+        function resolveSketchEndpoint(clientX, clientY, worldPos, directTargetEl = null, excludeKey = null) {
+            let elHit = directTargetEl || ((typeof clientX === 'number' && typeof clientY === 'number') ? document.elementFromPoint(clientX, clientY) : null);
+            let nodeEl = elHit && elHit.closest ? elHit.closest('.theory-node') : null;
+            if (nodeEl) {
+                const item = boardData.items.find(i => i.id === nodeEl.id);
+                if (item) {
+                    const anchor = item.type === 'timeline'
+                        ? resolveTimelineAnchorFromWorldPoint(nodeEl, item, worldPos.x, worldPos.y, elHit)
+                        : null;
+                    const key = getConnectionEndpointKey(item.id, anchor);
+                    if (!excludeKey || key !== excludeKey) {
+                        const geom = getNodeGeometryForEndpoint(item, nodeEl, anchor);
+                        if (geom) return { itemId: item.id, anchor, geom, key, item };
+                    }
+                }
+            }
+
+            // Fallback: proximity snap to nearest node box border
+            let bestNonFrame = null;
+            let bestFrame = null;
+            for (let i = 0; i < boardData.items.length; i++) {
+                const it = boardData.items[i];
+                const el = domItems.get(it.id);
+                if (!el) continue;
+                const w = el.offsetWidth || it.width || 24;
+                const h = el.offsetHeight || it.height || 24;
+                const pad = it.type === 'frame' ? 18 : 28;
+                const clampedX = Math.max(it.x, Math.min(it.x + w, worldPos.x));
+                const clampedY = Math.max(it.y, Math.min(it.y + h, worldPos.y));
+                const dist = Math.hypot(worldPos.x - clampedX, worldPos.y - clampedY);
+                if (dist > pad) continue;
+                const anchor = it.type === 'timeline'
+                    ? resolveTimelineAnchorFromWorldPoint(el, it, clampedX, clampedY, null)
+                    : null;
+                const key = getConnectionEndpointKey(it.id, anchor);
+                if (excludeKey && key === excludeKey) continue;
+                const geom = getNodeGeometryForEndpoint(it, el, anchor);
+                if (!geom) continue;
+                const cand = { itemId: it.id, anchor, geom, key, item: it, dist };
+                if (it.type === 'frame') {
+                    if (!bestFrame || dist < bestFrame.dist) bestFrame = cand;
+                } else {
+                    if (!bestNonFrame || dist < bestNonFrame.dist) bestNonFrame = cand;
+                }
+            }
+            return bestNonFrame || bestFrame;
+        }
+
+        function clearSketchPreview() {
+            [overlayTempLayer, tempLayer].forEach(layer => {
+                if (!layer) return;
+                ['sketch-raw-path', 'sketch-start-ring', 'sketch-end-ring'].forEach(id => {
+                    const el = layer.querySelector(`#${id}`);
+                    if (el) el.remove();
+                });
+            });
+        }
+
+        function renderSketchSnapRing(layer, id, ep) {
+            if (!layer || !ep || !ep.geom) return;
+            const g = ep.geom;
+            let ring;
+            if (ep.anchor && ep.anchor.kind === 'event' && typeof g.cardX === 'number') {
+                ring = createSvgEl('rect', {
+                    id,
+                    x: g.cardX + 10000 - 3, y: g.cardY + 10000 - 3,
+                    width: g.w + 6, height: g.h + 6, rx: 9,
+                    fill: 'none', stroke: '#4ade80', 'stroke-width': '2', 'stroke-dasharray': '4 3',
+                    class: 'pointer-events-none'
+                });
+            } else if (ep.anchor && ep.anchor.kind === 'spine') {
+                ring = createSvgEl('circle', {
+                    id,
+                    cx: g.x + 10000, cy: g.y + 10000, r: 8,
+                    fill: '#4ade80', 'fill-opacity': '0.25', stroke: '#4ade80', 'stroke-width': '2',
+                    class: 'pointer-events-none'
+                });
+            } else {
+                const bx = (typeof g.boxX === 'number' ? g.boxX : g.x - g.w / 2);
+                const by = (typeof g.boxY === 'number' ? g.boxY : g.y - g.h / 2);
+                ring = createSvgEl('rect', {
+                    id,
+                    x: bx + 10000 - 4, y: by + 10000 - 4,
+                    width: g.w + 8, height: g.h + 8, rx: 10,
+                    fill: 'none', stroke: '#4ade80', 'stroke-width': '2', 'stroke-dasharray': '5 4',
+                    class: 'pointer-events-none'
+                });
+            }
+            layer.appendChild(ring);
+        }
+
+        function renderSketchPreview(points, startEp, endEp) {
+            const activeTempLayer = overlayTempLayer || tempLayer;
+            if (!activeTempLayer) return;
+            clearSketchPreview();
+            if (startEp) renderSketchSnapRing(activeTempLayer, 'sketch-start-ring', startEp);
+            if (endEp) renderSketchSnapRing(activeTempLayer, 'sketch-end-ring', endEp);
+            if (points && points.length >= 2) {
+                let d = `M ${points[0].x + 10000} ${points[0].y + 10000}`;
+                for (let i = 1; i < points.length; i++) {
+                    d += ` L ${points[i].x + 10000} ${points[i].y + 10000}`;
+                }
+                const pathEl = createSvgEl('path', {
+                    id: 'sketch-raw-path',
+                    d,
+                    fill: 'none',
+                    stroke: '#38bdf8',
+                    'stroke-width': '2.5',
+                    'stroke-linecap': 'round',
+                    'stroke-linejoin': 'round',
+                    'stroke-dasharray': '6 4',
+                    class: 'pointer-events-none'
+                });
+                activeTempLayer.appendChild(pathEl);
+            }
+        }
+
+        function rdpSimplify(pts, epsilon) {
+            if (!pts || pts.length <= 2) return pts ? pts.map(p => ({ x: p.x, y: p.y })) : [];
+            const a = pts[0];
+            const b = pts[pts.length - 1];
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const lenSq = dx * dx + dy * dy;
+            let maxDist = -1;
+            let maxIdx = 0;
+            for (let i = 1; i < pts.length - 1; i++) {
+                let dist;
+                if (lenSq < 1e-6) {
+                    dist = Math.hypot(pts[i].x - a.x, pts[i].y - a.y);
+                } else {
+                    const num = Math.abs(dy * pts[i].x - dx * pts[i].y + b.x * a.y - b.y * a.x);
+                    dist = num / Math.sqrt(lenSq);
+                }
+                if (dist > maxDist) {
+                    maxDist = dist;
+                    maxIdx = i;
+                }
+            }
+            if (maxDist > epsilon) {
+                const left = rdpSimplify(pts.slice(0, maxIdx + 1), epsilon);
+                const right = rdpSimplify(pts.slice(maxIdx), epsilon);
+                return [...left.slice(0, -1), ...right];
+            }
+            return [{ x: a.x, y: a.y }, { x: b.x, y: b.y }];
+        }
+
+        function resamplePolyline(pts, count = 28) {
+            if (!pts || pts.length === 0) return [];
+            if (pts.length === 1) return Array.from({ length: count }, () => ({ x: pts[0].x, y: pts[0].y }));
+            const cum = [0];
+            for (let i = 1; i < pts.length; i++) {
+                cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
+            }
+            const total = cum[cum.length - 1];
+            if (total < 1e-6) return Array.from({ length: count }, () => ({ x: pts[0].x, y: pts[0].y }));
+            const out = [];
+            let seg = 0;
+            for (let k = 0; k < count; k++) {
+                const target = (k / (count - 1)) * total;
+                while (seg < cum.length - 2 && cum[seg + 1] < target) seg++;
+                const segLen = cum[seg + 1] - cum[seg];
+                const u = segLen > 1e-6 ? (target - cum[seg]) / segLen : 0;
+                out.push({
+                    x: lerp(pts[seg].x, pts[seg + 1].x, u),
+                    y: lerp(pts[seg].y, pts[seg + 1].y, u)
+                });
+            }
+            return out;
+        }
+
+        function scorePathMatch(samplesA, samplesB) {
+            if (!samplesA.length || !samplesB.length) return Infinity;
+            const dists = [];
+            for (let i = 0; i < samplesA.length; i++) {
+                const p = samplesA[i];
+                let minD = Infinity;
+                for (let j = 0; j < samplesB.length; j++) {
+                    const q = samplesB[j];
+                    const d = Math.hypot(p.x - q.x, p.y - q.y);
+                    if (d < minD) minD = d;
+                }
+                dists.push(minD);
+            }
+            let sumSq = 0;
+            for (let i = 0; i < dists.length; i++) sumSq += dists[i] * dists[i];
+            const rms = Math.sqrt(sumSq / dists.length);
+            const sorted = dists.slice().sort((a, b) => a - b);
+            const p90 = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.9))];
+            return rms * 0.45 + p90 * 0.55;
+        }
+
+        function detectAndTrimArrowHook(pts, totalLen) {
+            if (!pts || pts.length < 6 || totalLen < 40) return { trimmed: pts, hasArrowTip: false };
+            const maxTail = Math.min(42, totalLen * 0.22);
+            let acc = 0;
+            let bestSplit = -1;
+            let bestTurn = 0;
+            for (let i = pts.length - 2; i >= 2; i--) {
+                acc += Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y);
+                if (acc > maxTail) break;
+                if (acc < 8) continue;
+                // Incoming vector into i, vs outgoing tail vector i -> end
+                let backIdx = i - 1;
+                while (backIdx > 0 && Math.hypot(pts[i].x - pts[backIdx].x, pts[i].y - pts[backIdx].y) < 14) {
+                    backIdx--;
+                }
+                const vInX = pts[i].x - pts[backIdx].x;
+                const vInY = pts[i].y - pts[backIdx].y;
+                const vOutX = pts[pts.length - 1].x - pts[i].x;
+                const vOutY = pts[pts.length - 1].y - pts[i].y;
+                const lIn = Math.hypot(vInX, vInY);
+                const lOut = Math.hypot(vOutX, vOutY);
+                if (lIn < 12 || lOut < 7) continue;
+                const cosA = (vInX * vOutX + vInY * vOutY) / (lIn * lOut);
+                const deg = Math.acos(Math.max(-1, Math.min(1, cosA))) * (180 / Math.PI);
+                if (deg >= 122 && deg > bestTurn) {
+                    bestTurn = deg;
+                    bestSplit = i;
+                }
+            }
+            if (bestSplit > 1) {
+                return { trimmed: pts.slice(0, bestSplit + 1), hasArrowTip: true };
+            }
+            return { trimmed: pts, hasArrowTip: false };
+        }
+
+        function buildBuiltInTemplateSamples(x1, y1, x2, y2, sW, sH, tW, tH, kind, mirrored) {
+            if (kind === 'straight') {
+                const a = clipLineToRectBorder(x1, y1, sW, sH, x2, y2);
+                const b = clipLineToRectBorder(x2, y2, tW, tH, x1, y1);
+                return resamplePolyline([a, b], 28);
+            }
+            if (kind === 'orthogonal') {
+                const canHoriz = Math.abs(x2 - x1) >= (sW + tW) / 2 + 4;
+                const canVert = Math.abs(y2 - y1) >= (sH + tH) / 2 + 4;
+                let pts;
+                if ((mirrored && canHoriz) || (!mirrored && !canVert && canHoriz)) {
+                    const dirX = x2 >= x1 ? 1 : -1;
+                    const sx = x1 + dirX * (sW / 2);
+                    const tx = x2 - dirX * (tW / 2);
+                    const midX = (sx + tx) / 2;
+                    pts = [{ x: sx, y: y1 }, { x: midX, y: y1 }, { x: midX, y: y2 }, { x: tx, y: y2 }];
+                } else if (canVert) {
+                    const dirY = y2 >= y1 ? 1 : -1;
+                    const sy = y1 + dirY * (sH / 2);
+                    const ty = y2 - dirY * (tH / 2);
+                    const midY = (sy + ty) / 2;
+                    pts = [{ x: x1, y: sy }, { x: x1, y: midY }, { x: x2, y: midY }, { x: x2, y: ty }];
+                } else {
+                    const cpX = (x1 + x2) / 2;
+                    pts = [{ x: x1, y: y1 }, { x: cpX, y: y1 }, { x: cpX, y: y2 }, { x: x2, y: y2 }];
+                }
+                return resamplePolyline(pts, 28);
+            }
+            const { cx1, cy1, cx2, cy2 } = computeConnectionBezierControlPoints(x1, y1, x2, y2, sW, sH, tW, tH, mirrored);
+            const { tStart, tEnd } = findBezierBorderTs(x1, y1, cx1, cy1, cx2, cy2, x2, y2, sW, sH, tW, tH);
+            const [q0x, q0y, q1x, q1y, q2x, q2y, q3x, q3y] = sliceCubicBezier(x1, y1, cx1, cy1, cx2, cy2, x2, y2, tStart, tEnd);
+            const pts = [];
+            for (let k = 0; k <= 27; k++) {
+                const p = evalCubicBezier(q0x, q0y, q1x, q1y, q2x, q2y, q3x, q3y, k / 27);
+                pts.push({ x: p.x, y: p.y });
+            }
+            return pts;
+        }
+
+        function toNormalizedWaypoints(x1, y1, x2, y2, worldPts) {
+            const dx = x2 - x1;
+            const dy = y2 - y1;
+            const lenSq = dx * dx + dy * dy;
+            if (lenSq < 1) return [];
+            const out = [];
+            for (let i = 0; i < worldPts.length; i++) {
+                const px = worldPts[i].x - x1;
+                const py = worldPts[i].y - y1;
+                const u = (px * dx + py * dy) / lenSq;
+                const v = (py * dx - px * dy) / lenSq;
+                out.push({ u: Number(u.toFixed(4)), v: Number(v.toFixed(4)) });
+            }
+            return out;
+        }
+
+        function analyzeSketchedConnection(rawPoints, startEp, endEp) {
+            const sGeom = startEp.geom;
+            const tGeom = endEp.geom;
+            const x1 = sGeom.x;
+            const y1 = sGeom.y;
+            const x2 = tGeom.x;
+            const y2 = tGeom.y;
+            const L = Math.hypot(x2 - x1, y2 - y1);
+            const tlDefaultMirrored = !!(
+                (endEp.item && endEp.item.type === 'timeline' && endEp.item.orientation === 'vertical') ||
+                (startEp.item && startEp.item.type === 'timeline' && startEp.item.orientation === 'vertical')
+            );
+            if (L < 2 || !rawPoints || rawPoints.length < 2) {
+                return { type: 'solid', mirrored: tlDefaultMirrored };
+            }
+
+            let arcLen = 0;
+            for (let i = 1; i < rawPoints.length; i++) {
+                arcLen += Math.hypot(rawPoints[i].x - rawPoints[i - 1].x, rawPoints[i].y - rawPoints[i - 1].y);
+            }
+            const { trimmed, hasArrowTip } = detectAndTrimArrowHook(rawPoints, arcLen);
+
+            // Keep stroke points outside inner 82% of source/target boxes so node click entry jitter doesn't bend the path
+            const interior = trimmed.filter(p => {
+                const inStart = sGeom.w > 16 && sGeom.h > 16 && Math.abs(p.x - x1) < sGeom.w * 0.41 && Math.abs(p.y - y1) < sGeom.h * 0.41;
+                const inEnd = tGeom.w > 16 && tGeom.h > 16 && Math.abs(p.x - x2) < tGeom.w * 0.41 && Math.abs(p.y - y2) < tGeom.h * 0.41;
+                return !inStart && !inEnd;
+            });
+
+            if (interior.length < 2) {
+                return hasArrowTip
+                    ? { type: 'arrow', mirrored: false, customRoute: 'curved', waypoints: [{ u: 0.5, v: 0 }] }
+                    : { type: 'straight', mirrored: false };
+            }
+
+            const chordStart = clipLineToRectBorder(x1, y1, sGeom.w, sGeom.h, x2, y2);
+            const chordEnd = clipLineToRectBorder(x2, y2, tGeom.w, tGeom.h, x1, y1);
+            const clipSamples = interior.slice();
+            const drawnSamples = resamplePolyline(clipSamples, 28);
+
+            // Check deviation from straight chord between clipped borders (and center-to-center chord)
+            let maxChordDev = 0;
+            let posSideMax = 0;
+            let negSideMax = 0;
+            const cDx = x2 - x1;
+            const cDy = y2 - y1;
+            for (let i = 0; i < interior.length; i++) {
+                const signed = ((cDx * (interior[i].y - y1)) - (cDy * (interior[i].x - x1))) / L;
+                const absD = Math.abs(signed);
+                if (absD > maxChordDev) maxChordDev = absD;
+                if (signed > posSideMax) posSideMax = signed;
+                if (-signed > negSideMax) negSideMax = -signed;
+            }
+            const straightThresh = Math.max(16, L * 0.055);
+            if (maxChordDev <= straightThresh) {
+                return hasArrowTip
+                    ? { type: 'arrow', mirrored: false, customRoute: 'curved', waypoints: [{ u: 0.5, v: 0 }] }
+                    : { type: 'straight', mirrored: false };
+            }
+
+            // Simplify anchored polyline and measure axis alignment
+            const anchoredPts = [{ x: x1, y: y1 }, ...interior, { x: x2, y: y2 }];
+            const simpEps = Math.max(12, Math.min(26, L * 0.045));
+            let simp = rdpSimplify(anchoredPts, simpEps);
+
+            // Inspect axis alignment of exterior simplified segments
+            const extSimp = rdpSimplify(interior, Math.max(10, Math.min(22, L * 0.04)));
+            let weightedAxisErr = 0;
+            let totalSegWeight = 0;
+            let maxAxisErr = 0;
+            const segAngles = [];
+            for (let i = 0; i < extSimp.length - 1; i++) {
+                const dx = extSimp[i + 1].x - extSimp[i].x;
+                const dy = extSimp[i + 1].y - extSimp[i].y;
+                const segL = Math.hypot(dx, dy);
+                if (segL < 16) continue;
+                const deg = (Math.atan2(Math.abs(dy), Math.abs(dx)) * 180) / Math.PI; // 0..90
+                const err = Math.min(deg, 90 - deg); // distance to H or V
+                weightedAxisErr += err * segL;
+                totalSegWeight += segL;
+                if (err > maxAxisErr) maxAxisErr = err;
+                segAngles.push(Math.atan2(dy, dx) * (180 / Math.PI));
+            }
+            const avgAxisErr = totalSegWeight > 0 ? weightedAxisErr / totalSegWeight : 45;
+            let hasRightAngleTurn = false;
+            for (let i = 0; i < segAngles.length - 1; i++) {
+                let diff = Math.abs(segAngles[i + 1] - segAngles[i]);
+                if (diff > 180) diff = 360 - diff;
+                if (diff >= 55 && diff <= 125) hasRightAngleTurn = true;
+            }
+            const looksOrthogonal = totalSegWeight > 0 && avgAxisErr <= 18 && maxAxisErr <= 26 && hasRightAngleTurn && extSimp.length >= 3;
+
+            // Template comparison against built-in shapes
+            const candCurveDef = buildBuiltInTemplateSamples(x1, y1, x2, y2, sGeom.w, sGeom.h, tGeom.w, tGeom.h, 'solid', false);
+            const candCurveMir = buildBuiltInTemplateSamples(x1, y1, x2, y2, sGeom.w, sGeom.h, tGeom.w, tGeom.h, 'solid', true);
+            const candOrthDef = buildBuiltInTemplateSamples(x1, y1, x2, y2, sGeom.w, sGeom.h, tGeom.w, tGeom.h, 'orthogonal', false);
+            const candOrthMir = buildBuiltInTemplateSamples(x1, y1, x2, y2, sGeom.w, sGeom.h, tGeom.w, tGeom.h, 'orthogonal', true);
+
+            const errCurveDef = scorePathMatch(drawnSamples, candCurveDef);
+            const errCurveMir = scorePathMatch(drawnSamples, candCurveMir);
+            const errOrthDef = scorePathMatch(drawnSamples, candOrthDef);
+            const errOrthMir = scorePathMatch(drawnSamples, candOrthMir);
+
+            const bestCurveMir = errCurveMir < errCurveDef;
+            const bestCurveErr = Math.min(errCurveDef, errCurveMir);
+            const bestOrthMir = errOrthMir < errOrthDef;
+            const bestOrthErr = Math.min(errOrthDef, errOrthMir);
+
+            // Detect deliberate one-sided C-arch detour (S-curves cross from one side to the other, arches stay strongly one-sided)
+            const oneSidedArch = Math.min(posSideMax, negSideMax) < Math.max(posSideMax, negSideMax) * 0.25 && maxChordDev > Math.max(24, L * 0.08);
+
+            const orthThresh = Math.max(24, L * 0.085);
+            if (looksOrthogonal && bestOrthErr <= orthThresh && !hasArrowTip) {
+                return { type: 'orthogonal', mirrored: bestOrthMir };
+            }
+
+            const curveThresh = Math.max(24, L * 0.085);
+            if (!looksOrthogonal && !oneSidedArch && bestCurveErr <= curveThresh) {
+                return { type: hasArrowTip ? 'arrow' : 'solid', mirrored: bestCurveMir };
+            }
+
+            // Custom cleaned path (Hybrid custom route with relative waypoints)
+            if (looksOrthogonal && extSimp.length >= 3) {
+                const rawOrth = [{ x: x1, y: y1 }, ...extSimp, { x: x2, y: y2 }];
+                const snapped = snapPolylineOrthogonal(rawOrth);
+                let orthInt = snapped.slice(1, -1).filter(p => {
+                    const inS = sGeom.w > 12 && sGeom.h > 12 && Math.abs(p.x - x1) < sGeom.w / 2 && Math.abs(p.y - y1) < sGeom.h / 2;
+                    const inT = tGeom.w > 12 && tGeom.h > 12 && Math.abs(p.x - x2) < tGeom.w / 2 && Math.abs(p.y - y2) < tGeom.h / 2;
+                    return !inS && !inT;
+                });
+                if (orthInt.length > 8) orthInt = orthInt.slice(0, 8);
+                if (orthInt.length >= 1) {
+                    return {
+                        type: hasArrowTip ? 'arrow' : 'orthogonal',
+                        mirrored: false,
+                        customRoute: 'orthogonal',
+                        waypoints: toNormalizedWaypoints(x1, y1, x2, y2, orthInt)
+                    };
+                }
+            }
+
+            // Custom smooth curve (C-arcs, wide obstacle detours, S-waves)
+            let curveInt = simp.slice(1, -1);
+            let stepEps = simpEps;
+            while (curveInt.length > 6 && stepEps < L * 0.25) {
+                stepEps *= 1.3;
+                simp = rdpSimplify(anchoredPts, stepEps);
+                curveInt = simp.slice(1, -1);
+            }
+            if (curveInt.length === 0) {
+                // Pick the single peak deviation interior point
+                let peakPt = interior[Math.floor(interior.length / 2)];
+                let peakD = -1;
+                for (let i = 0; i < interior.length; i++) {
+                    const d = Math.abs((cDx * (interior[i].y - y1)) - (cDy * (interior[i].x - x1))) / L;
+                    if (d > peakD) { peakD = d; peakPt = interior[i]; }
+                }
+                curveInt = [peakPt];
+            }
+            return {
+                type: hasArrowTip ? 'arrow' : 'solid',
+                mirrored: false,
+                customRoute: 'curved',
+                waypoints: toNormalizedWaypoints(x1, y1, x2, y2, curveInt)
+            };
         }
 
         function handleMouseDown(e) {
@@ -4437,7 +5311,7 @@
                 }
                 state.isConnectingFromMenu = false;
                 state.menuConnectionStartAnchor = null;
-                container.style.cursor = state.cursorMode === 'move' ? 'grab' : (state.cursorMode === 'select' ? 'crosshair' : 'none');
+                container.style.cursor = getModeCursor(state.cursorMode);
                 updateConnections();
                 return;
             }
@@ -4445,6 +5319,21 @@
             if (e.target.closest('.context-menu') || e.target.closest('.controls') || e.target.closest('#sidebar-navigator') || e.target.tagName === 'SELECT' || e.target.tagName === 'OPTION') return;
             hideMenus();
             state.contextTargetId = null;
+
+            if (e.button === 0 && state.cursorMode === 'sketch-connect' && !window.collabViewOnly) {
+                e.preventDefault();
+                e.stopPropagation();
+                const worldPos = screenToWorld(e.clientX, e.clientY);
+                const startEp = resolveSketchEndpoint(e.clientX, e.clientY, worldPos, e.target, null);
+                state.isSketchConnecting = true;
+                state.sketchStartEndpoint = startEp;
+                state.sketchPoints = [worldPos];
+                state.hoverClientX = e.clientX;
+                state.hoverClientY = e.clientY;
+                setDraggingMode(true, false);
+                renderSketchPreview(state.sketchPoints, startEp, null);
+                return;
+            }
 
             const shiftTlEvHit = e.shiftKey ? e.target.closest('.timeline-ev-date, .timeline-ev-title, .timeline-card-text-box') : null;
             if (e.shiftKey && (shiftTlEvHit || e.target.classList.contains('timeline-move-handle') || e.target.classList.contains('timeline-resize-handle') || e.target.classList.contains('timeline-conn-anchor-handle'))) {
@@ -4713,6 +5602,19 @@
                 }
             }
             else if (state.isDrawingLine || state.isConnectingFromMenu) { updateConnections(); }
+            else if (state.isSketchConnecting && state.cursorMode === 'sketch-connect') {
+                const lastPt = state.sketchPoints[state.sketchPoints.length - 1];
+                const minStep = 3 / Math.max(0.25, state.scale);
+                if (!lastPt || Math.hypot(worldPos.x - lastPt.x, worldPos.y - lastPt.y) >= minStep) {
+                    state.sketchPoints.push(worldPos);
+                }
+                if (!state.sketchStartEndpoint) {
+                    state.sketchStartEndpoint = resolveSketchEndpoint(e.clientX, e.clientY, worldPos, e.target, null);
+                }
+                const startKey = state.sketchStartEndpoint ? state.sketchStartEndpoint.key : null;
+                const endEp = startKey ? resolveSketchEndpoint(e.clientX, e.clientY, worldPos, e.target, startKey) : null;
+                renderSketchPreview(state.sketchPoints, state.sketchStartEndpoint, endEp);
+            }
             else if (state.isSelecting) {
                 const containerRect = container.getBoundingClientRect();
                 const curX = e.clientX - containerRect.left; const curY = e.clientY - containerRect.top;
@@ -4735,7 +5637,7 @@
 
         function handleMouseUp(e) {
             const wasMutatingGesture = (state.isDragging || state.isResizing || state.isMovingTimelineEvent || state.isResizingTimelineEvent || state.isMovingTimelineConnAnchor) && state.didMutateDuringDrag;
-            const wasActiveGesture = state.isDragging || state.isResizing || state.isMovingTimelineEvent || state.isResizingTimelineEvent || state.isMovingTimelineConnAnchor || state.isDrawingLine || state.isSelecting || state.isFreehand || state.isErasing;
+            const wasActiveGesture = state.isDragging || state.isResizing || state.isMovingTimelineEvent || state.isResizingTimelineEvent || state.isMovingTimelineConnAnchor || state.isDrawingLine || state.isSketchConnecting || state.isSelecting || state.isFreehand || state.isErasing;
             if (wasMutatingGesture) {
                 saveState();
             }
@@ -4757,6 +5659,23 @@
                 state.lineStartAnchor = null;
                 updateConnections();
             }
+            if (state.isSketchConnecting) {
+                const wPos = screenToWorld(e.clientX, e.clientY);
+                const pts = (state.sketchPoints || []).slice();
+                if (pts.length === 0 || Math.hypot(wPos.x - pts[pts.length - 1].x, wPos.y - pts[pts.length - 1].y) >= 1) {
+                    pts.push(wPos);
+                }
+                const startEp = state.sketchStartEndpoint || (pts.length > 0 ? resolveSketchEndpoint(null, null, pts[0], null, null) : null);
+                const endEp = startEp ? resolveSketchEndpoint(e.clientX, e.clientY, wPos, document.elementFromPoint(e.clientX, e.clientY), startEp.key) : null;
+                clearSketchPreview();
+                if (startEp && endEp && startEp.key !== endEp.key) {
+                    const shapeOverrides = analyzeSketchedConnection(pts, startEp, endEp);
+                    createConnection(startEp.itemId, endEp.itemId, startEp.anchor, endEp.anchor, shapeOverrides);
+                }
+                state.isSketchConnecting = false;
+                state.sketchPoints = [];
+                state.sketchStartEndpoint = null;
+            }
             if (state.isSelecting) {
                 applySelectionBox(e.ctrlKey); 
                 selectionBox.style.display = 'none';
@@ -4775,7 +5694,8 @@
 
             setDraggingMode(false);
             state.isPanning = false; state.isDragging = false; state.isResizing = false;
-            state.isDrawingLine = false; state.isSelecting = false; state.isErasing = false; state.isFreehand = false;
+            state.isDrawingLine = false; state.isSketchConnecting = false; state.isSelecting = false; state.isErasing = false; state.isFreehand = false;
+            state.sketchPoints = []; state.sketchStartEndpoint = null;
             state.isMovingTimelineEvent = false; state.isResizingTimelineEvent = false;
             state.isMovingTimelineConnAnchor = false;
             state.timelineConnId = null; state.timelineConnEnd = null;
@@ -4785,7 +5705,7 @@
             state.activeDraggedIdSet = null;
             
             if (!state.isConnectingFromMenu) {
-                const desiredCursor = state.cursorMode === 'move' ? 'grab' : (state.cursorMode === 'select' ? 'crosshair' : 'none');
+                const desiredCursor = getModeCursor(state.cursorMode);
                 if (container.style.cursor !== desiredCursor) container.style.cursor = desiredCursor;
             }
             if (wasActiveGesture && window.collabFlushPendingRemote) {
@@ -5248,17 +6168,39 @@
             });
         }
 
-        function createConnection(startId, endId, startAnchor = null, endAnchor = null) {
-            if (!startId || !endId) return;
+        function createConnection(startId, endId, startAnchor = null, endAnchor = null, overrides = null) {
+            if (!startId || !endId) return null;
             const startKey = getConnectionEndpointKey(startId, startAnchor);
             const endKey = getConnectionEndpointKey(endId, endAnchor);
-            if (startKey === endKey) return;
+            if (startKey === endKey) return null;
             const existing = boardData.connections.find(c => {
                 const cs = getConnectionEndpointKey(c.source, c.sourceAnchor);
                 const ct = getConnectionEndpointKey(c.target, c.targetAnchor);
                 return (cs === startKey && ct === endKey) || (cs === endKey && ct === startKey);
             });
-            if (existing) return;
+            if (existing) {
+                if (!overrides) return null;
+                existing.source = startId;
+                existing.target = endId;
+                if (startAnchor) existing.sourceAnchor = { ...startAnchor }; else delete existing.sourceAnchor;
+                if (endAnchor) existing.targetAnchor = { ...endAnchor }; else delete existing.targetAnchor;
+                if (overrides.type) existing.type = overrides.type;
+                if (typeof overrides.mirrored === 'boolean') existing.mirrored = overrides.mirrored;
+                if (Array.isArray(overrides.waypoints) && overrides.waypoints.length > 0) {
+                    existing.waypoints = overrides.waypoints.map(w => ({ u: w.u, v: w.v }));
+                    existing.customRoute = overrides.customRoute || 'curved';
+                } else {
+                    delete existing.waypoints;
+                    delete existing.customRoute;
+                }
+                [startId, endId].forEach(nid => {
+                    const el = domItems.get(nid);
+                    const it = boardData.items.find(i => i.id === nid);
+                    if (el && it && it.type === 'timeline') renderTimeline(el.querySelector('.timeline-svg'), it);
+                });
+                updateConnections(); saveState();
+                return existing;
+            }
 
             const startItem = boardData.items.find(i => i.id === startId);
             const endItem = boardData.items.find(i => i.id === endId);
@@ -5267,7 +6209,20 @@
                 : ((startItem && startItem.type === 'timeline') ? startItem : null);
             const defaultMirrored = tlItem ? (tlItem.orientation === 'vertical') : false;
 
-            const conn = { id: generateId(), source: startId, target: endId, type: 'solid', color: '#4ade80', thickness: 2, label: '', mirrored: defaultMirrored };
+            const conn = {
+                id: generateId(),
+                source: startId,
+                target: endId,
+                type: (overrides && overrides.type) ? overrides.type : 'solid',
+                color: '#4ade80',
+                thickness: 2,
+                label: '',
+                mirrored: (overrides && typeof overrides.mirrored === 'boolean') ? overrides.mirrored : defaultMirrored
+            };
+            if (overrides && Array.isArray(overrides.waypoints) && overrides.waypoints.length > 0) {
+                conn.waypoints = overrides.waypoints.map(w => ({ u: w.u, v: w.v }));
+                conn.customRoute = overrides.customRoute || 'curved';
+            }
             if (startAnchor) conn.sourceAnchor = { ...startAnchor };
             if (endAnchor) conn.targetAnchor = { ...endAnchor };
             boardData.connections.push(conn);
@@ -5283,6 +6238,7 @@
                 if (tEl && tIt) renderTimeline(tEl.querySelector('.timeline-svg'), tIt);
             }
             updateConnections(); saveState();
+            return conn;
         }
 
         let editingTimelineId = null;
@@ -5453,12 +6409,18 @@
 
         function handleKeyDown(e) {
             if (e.key === 'Escape') {
-                if (state.isConnectingFromMenu || state.isDrawingLine) {
+                if (state.isConnectingFromMenu || state.isDrawingLine || state.isSketchConnecting) {
                     state.isConnectingFromMenu = false;
                     state.menuConnectionStartAnchor = null;
                     state.isDrawingLine = false;
                     state.lineStartAnchor = null;
-                    container.style.cursor = state.cursorMode === 'move' ? 'grab' : (state.cursorMode === 'select' ? 'crosshair' : 'none');
+                    if (state.isSketchConnecting) {
+                        state.isSketchConnecting = false;
+                        state.sketchPoints = [];
+                        state.sketchStartEndpoint = null;
+                        if (typeof clearSketchPreview === 'function') clearSketchPreview();
+                    }
+                    container.style.cursor = getModeCursor(state.cursorMode);
                     updateConnections();
                 }
                 const sb = document.getElementById('sidebar-navigator');
@@ -8559,6 +9521,7 @@
                 state.isErasing ||
                 state.isSelecting ||
                 state.isDrawingLine ||
+                state.isSketchConnecting ||
                 state.isConnectingFromMenu
             ) {
                 pendingRemoteRender = true;
