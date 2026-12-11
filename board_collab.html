@@ -445,7 +445,7 @@
         <label for="image-upload-input" class="mb-0">+ Add Image</label>
         <button id="menu-add-youtube">+ Add YouTube Video</button>
         <label for="audio-upload-input" class="mb-0">+ Add Audio Log</label>
-        <button id="menu-add-timeline">+ Add SVG Timeline</button>
+        <button id="menu-add-timeline">+ Add Timeline</button>
         <button id="menu-add-frame">+ Add Grouping Frame</button>
         <button id="menu-add-node">+ Add Small Node</button>
         <button id="menu-import-archive" class="text-green-400 border-t border-zinc-700 mt-1 pt-2">+ Import from Archive</button>
@@ -1458,7 +1458,7 @@
                     [conn.source, conn.target].forEach(nid => {
                         const nEl = domItems.get(nid);
                         const nIt = boardData.items.find(i => i.id === nid);
-                        if (nEl && nIt && nIt.type === 'timeline') renderTimelineSVG(nEl.querySelector('.timeline-svg'), nIt);
+                        if (nEl && nIt && nIt.type === 'timeline') renderTimeline(nEl.querySelector('.timeline-svg'), nIt);
                     });
                     updateConnections(); saveState();
                 }
@@ -2388,7 +2388,7 @@
                     }
                     const tlCountEl = existingEl.querySelector('.timeline-count-pill');
                     if (tlCountEl) tlCountEl.textContent = `${(item.events || []).length} EVT`;
-                    renderTimelineSVG(existingEl.querySelector('.timeline-svg'), item);
+                    renderTimeline(existingEl.querySelector('.timeline-svg'), item);
                 }
             });
 
@@ -2406,7 +2406,7 @@
                     (c.target === item.id && c.targetAnchor && c.targetAnchor.kind === 'spine')
                 );
                 if (hasSpineConn || (svgEl && svgEl.querySelector('.timeline-conn-anchor-handle'))) {
-                    renderTimelineSVG(svgEl, item);
+                    renderTimeline(svgEl, item);
                 }
             });
             boardData.connections.forEach(renderConnection);
@@ -2928,7 +2928,7 @@
                             if (window.collabViewOnly) return;
                             const cur = el._itemRef;
                             cur.orientation = cur.orientation === 'vertical' ? 'horizontal' : 'vertical';
-                            renderTimelineSVG(el.querySelector('.timeline-svg'), cur);
+                            renderTimeline(el.querySelector('.timeline-svg'), cur);
                             updateConnections(new Set([cur.id]));
                             saveState();
                         });
@@ -2991,7 +2991,7 @@
             applyItemColor(el, item);
 
             if (item.type === 'timeline') {
-                renderTimelineSVG(el.querySelector('.timeline-svg'), item);
+                renderTimeline(el.querySelector('.timeline-svg'), item);
             }
         }
 
@@ -3016,7 +3016,7 @@
                 const badge = el.querySelector('.title-badge');
                 if (badge) badge.style.color = tlColor || '';
                 const svgEl = el.querySelector('.timeline-svg');
-                if (svgEl) renderTimelineSVG(svgEl, item);
+                if (svgEl) renderTimeline(svgEl, item);
             }
         }
 
@@ -3319,7 +3319,7 @@
             return el;
         }
 
-        function renderTimelineSVG(svgEl, itemData) {
+        function renderTimeline(svgEl, itemData) {
             if (!svgEl) return;
             const parentEl = svgEl.parentElement;
             const nodeEl = parentEl ? parentEl.closest('.theory-node') : null;
@@ -3713,7 +3713,7 @@
         function getTimelineLayout(nodeEl, nodeData) {
             const svgEl = nodeEl ? nodeEl.querySelector('.timeline-svg') : null;
             if (!svgEl) return null;
-            if (!svgEl._timelineLayout) renderTimelineSVG(svgEl, nodeData);
+            if (!svgEl._timelineLayout) renderTimeline(svgEl, nodeData);
             return svgEl._timelineLayout || null;
         }
 
@@ -4228,7 +4228,7 @@
                 [conn.source, conn.target].forEach(nid => {
                     const nEl = domItems.get(nid);
                     const nIt = boardData.items.find(i => i.id === nid);
-                    if (nEl && nIt && nIt.type === 'timeline') renderTimelineSVG(nEl.querySelector('.timeline-svg'), nIt);
+                    if (nEl && nIt && nIt.type === 'timeline') renderTimeline(nEl.querySelector('.timeline-svg'), nIt);
                 });
                 updateConnections();
                 if (commitSave) saveState();
@@ -4437,7 +4437,7 @@
                     anchor.position = nextPos;
                     state.didMutateDuringDrag = true;
                 }
-                renderTimelineSVG(svgEl, item);
+                renderTimeline(svgEl, item);
                 updateConnections(new Set([item.id]));
                 return;
             }
@@ -4484,7 +4484,7 @@
                     if (ev.lineLength !== nextLen) state.didMutateDuringDrag = true;
                     ev.lineLength = nextLen;
                 }
-                renderTimelineSVG(svgEl, item);
+                renderTimeline(svgEl, item);
                 updateConnections(new Set([item.id]));
                 return;
             }
@@ -4545,7 +4545,7 @@
                         item.height = nextH;
                         el.style.height = `${item.height}px`;
                         if (item.type === 'timeline') {
-                            renderTimelineSVG(el.querySelector('.timeline-svg'), item);
+                            renderTimeline(el.querySelector('.timeline-svg'), item);
                         }
                     }
                     updateConnections(new Set([item.id]));
@@ -4836,7 +4836,13 @@
                 const connBtn = document.getElementById('item-menu-connect');
                 if (connBtn) {
                     const anchorDesc = state.contextTimelineAnchor ? describeTimelineAnchor(item, state.contextTimelineAnchor) : '';
-                    connBtn.textContent = anchorDesc ? `Connect from "${anchorDesc}"...` : 'Connect to...';
+                    if (!anchorDesc) {
+                        connBtn.textContent = 'Connect to...';
+                    } else if (anchorDesc.includes('Spine')) {
+                        connBtn.textContent = `Connect from ${anchorDesc}...`;
+                    } else {
+                        connBtn.textContent = `Connect from "${anchorDesc}"...`;
+                    }
                 }
 
                 showMenu(itemMenu, e.clientX, e.clientY);
@@ -5078,12 +5084,12 @@
             if (conn.sourceAnchor && conn.sourceAnchor.kind === 'spine') {
                 const sEl = domItems.get(startId);
                 const sIt = boardData.items.find(i => i.id === startId);
-                if (sEl && sIt) renderTimelineSVG(sEl.querySelector('.timeline-svg'), sIt);
+                if (sEl && sIt) renderTimeline(sEl.querySelector('.timeline-svg'), sIt);
             }
             if (conn.targetAnchor && conn.targetAnchor.kind === 'spine' && endId !== startId) {
                 const tEl = domItems.get(endId);
                 const tIt = boardData.items.find(i => i.id === endId);
-                if (tEl && tIt) renderTimelineSVG(tEl.querySelector('.timeline-svg'), tIt);
+                if (tEl && tIt) renderTimeline(tEl.querySelector('.timeline-svg'), tIt);
             }
             updateConnections(); saveState();
         }
@@ -5197,7 +5203,7 @@
                     if (tlTitleEl) tlTitleEl.innerText = item.title;
                     const tlCountEl = oldEl.querySelector('.timeline-count-pill');
                     if (tlCountEl) tlCountEl.textContent = `${item.events.length} EVT`;
-                    renderTimelineSVG(oldEl.querySelector('.timeline-svg'), item);
+                    renderTimeline(oldEl.querySelector('.timeline-svg'), item);
                 }
                 updateConnections(new Set([item.id]));
                 saveState();
