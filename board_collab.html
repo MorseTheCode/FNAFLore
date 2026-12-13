@@ -59,10 +59,31 @@
         
         .node-header { padding: 12px 16px; border-bottom: 1px solid #333; background: rgba(0, 0, 0, 0.2); border-top-left-radius: 0.75rem; border-top-right-radius: 0.75rem; pointer-events: none; }
         
-        .node-content { padding: 16px; overflow-y: auto; line-height: 1.5; color: #a1a1aa; white-space: pre-line; cursor: auto; user-select: text; }
+        .node-content { padding: 16px; overflow-y: auto; line-height: 1.5; color: #a1a1aa; white-space: pre-line; overflow-wrap: break-word; cursor: auto; user-select: text; }
         .node-content::-webkit-scrollbar { width: 6px; height: 6px; cursor: default; }
         .node-content::-webkit-scrollbar-track { background: transparent; cursor: default; }
         .node-content::-webkit-scrollbar-thumb { background: #3f3f46; border-radius: 3px; cursor: default; }
+
+        /* Rich Markdown Note Elements */
+        .md-h1 { font-size: 1.25em; font-weight: 800; color: #f4f4f5; line-height: 1.25; margin: 0.25em 0 0.2em; border-bottom: 1px solid #333; padding-bottom: 0.15em; }
+        .md-h2 { font-size: 1.12em; font-weight: 700; color: #e4e4e7; line-height: 1.28; margin: 0.22em 0 0.16em; }
+        .md-h3 { font-size: 1.02em; font-weight: 700; color: #d4d4d8; line-height: 1.3; margin: 0.18em 0 0.12em; }
+        .md-code-inline { background: rgba(255,255,255,0.08); color: #86efac; padding: 0.08em 0.35em; border-radius: 4px; font-size: 0.9em; border: 1px solid rgba(255,255,255,0.08); }
+        .md-code-block { background: #0c0c0e; border: 1px solid #27272a; border-radius: 6px; padding: 8px 10px; margin: 0.3em 0; font-size: 0.85em; line-height: 1.4; color: #86efac; overflow-x: auto; white-space: pre; }
+        .md-quote { border-left: 3px solid #52525b; padding: 2px 0 2px 10px; margin: 0.2em 0; color: #d4d4d8; background: rgba(255,255,255,0.025); border-radius: 0 4px 4px 0; }
+        .md-callout { border-left: 3px solid #a855f7; background: rgba(168, 85, 247, 0.09); border-radius: 0 6px 6px 0; padding: 6px 10px; margin: 0.3em 0; white-space: pre-line; }
+        .md-callout-info { border-left-color: #22d3ee; background: rgba(34, 211, 238, 0.09); }
+        .md-callout-tip { border-left-color: #4ade80; background: rgba(74, 222, 128, 0.09); }
+        .md-callout-warn { border-left-color: #f59e0b; background: rgba(245, 158, 11, 0.1); }
+        .md-callout-danger { border-left-color: #ef4444; background: rgba(239, 68, 68, 0.1); }
+        .md-callout-title { font-size: 0.78em; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 2px; display: block; }
+        .md-hr { border: none; border-top: 1px solid #3f3f46; margin: 0.45em 0; }
+        .md-li, .md-task { padding-left: 0.25em; margin: 0.08em 0; }
+        .md-link { color: #38bdf8; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+        .md-link:hover { color: #7dd3fc; }
+        .md-table { width: 100%; border-collapse: collapse; margin: 0.35em 0; font-size: 0.88em; }
+        .md-table th, .md-table td { border: 1px solid #3f3f46; padding: 3px 7px; text-align: left; }
+        .md-table th { background: rgba(255,255,255,0.06); color: #f4f4f5; font-weight: 700; }
 
         .theory-node.multi-selected { border-color: #a855f7; box-shadow: 0 0 15px rgba(168, 85, 247, 0.2); }
         .editable { outline: none !important; transition: background 0.2s; user-select: text; cursor: auto; }
@@ -171,7 +192,7 @@
         .small-node .node-header, .small-node .node-content { display: none; }
         
         /* Fixed Classes for Frames */
-        .frame-node { background: rgba(74, 222, 128, 0.05); border: 2px dashed #4ade80; z-index: 0 !important; pointer-events: none; }
+        .frame-node { background: rgba(74, 222, 128, 0.05); border: 2px dashed #4ade80; z-index: 0; pointer-events: none; }
         .frame-node.selected, .frame-node:hover { border-color: #4ade80; box-shadow: 0 0 15px rgba(74, 222, 128, 0.15); }
         .frame-node .node-header { background: rgba(74, 222, 128, 0.15); color: #4ade80; border-bottom: 1px dashed #4ade80; pointer-events: auto; }
         
@@ -487,9 +508,10 @@
     <div id="bottom-actions-bar" class="controls items-center" style="bottom: 1.5rem; left: 14.5rem; right: auto;">
         <div class="relative">
             <button class="control-btn w-auto px-3 text-green-400 hover:text-green-300 font-bold text-xs mono" id="btn-file-menu" title="Export, Import, Archive, Screenshot">File ▾</button>
-            <div id="file-dropdown" class="hidden absolute bottom-10 left-0 w-44 bg-zinc-900 border border-zinc-700 rounded-lg shadow-xl p-1.5 flex-col gap-1 z-[9200]">
+            <div id="file-dropdown" class="hidden absolute bottom-10 left-0 w-48 bg-zinc-900 border border-zinc-700 rounded-lg shadow-xl p-1.5 flex-col gap-1 z-[9200]">
                 <button class="control-btn !w-full !justify-start px-2.5 text-xs mono text-green-400 hover:text-green-300" id="btn-export">Export JSON</button>
                 <button class="control-btn !w-full !justify-start px-2.5 text-xs mono" id="btn-import-trigger">Import JSON</button>
+                <button class="control-btn !w-full !justify-start px-2.5 text-xs mono text-purple-400 hover:text-purple-300" id="btn-import-obsidian">Import Obsidian (.canvas)</button>
                 <button class="control-btn !w-full !justify-start px-2.5 text-xs mono text-emerald-400 hover:text-emerald-300" id="btn-archive-picker">FNAFLore Archive</button>
                 <button class="control-btn !w-full !justify-start px-2.5 text-xs mono text-cyan-400 hover:text-cyan-300" id="btn-screenshot">Screenshot (PNG)</button>
             </div>
@@ -507,7 +529,9 @@
                 <button class="control-btn !w-full !justify-start px-2.5 text-xs mono text-red-500 hover:text-red-400 font-bold" id="btn-clear-all">Clear All</button>
             </div>
         </div>
-        <input type="file" id="import-input" accept=".json" class="hidden">
+        <input type="file" id="import-input" accept=".json,.canvas" class="hidden">
+        <input type="file" id="obsidian-canvas-input" accept=".canvas,.json" class="hidden">
+        <input type="file" id="obsidian-vault-input" webkitdirectory directory multiple class="hidden">
         <input type="file" id="image-upload-input" accept="image/*" class="hidden">
         <input type="file" id="audio-upload-input" accept="audio/*" class="hidden">
     </div>
@@ -562,6 +586,7 @@
                 <option value="straight">Straight</option>
                 <option value="dotted">Dotted</option>
                 <option value="arrow">Arrow</option>
+                <option value="double-arrow">Double Arrow</option>
                 <option value="orthogonal">Orthogonal</option>
             </select>
             <div class="flex gap-2 items-center mt-1">
@@ -665,6 +690,24 @@
                     <button id="btn-import-cloud-remote" class="w-full py-2 px-3 rounded-lg bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-700 text-emerald-300 text-xs mono font-bold transition-colors">Save Remotely (Assign New Board ID)</button>
                     <button id="btn-import-cloud-local" class="w-full py-2 px-3 rounded-lg bg-amber-950/80 hover:bg-amber-900 border border-amber-700 text-amber-200 text-xs mono font-bold transition-colors">Save Locally Only (Keep Original Board ID)</button>
                     <button id="btn-import-cloud-cancel" class="w-full py-1.5 px-3 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-300 text-xs mono transition-colors">Cancel</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Obsidian Canvas Import Assets Modal -->
+    <div id="obsidian-import-modal" style="display: none;" class="fixed inset-0 bg-black/75 z-[10000] flex items-center justify-center backdrop-blur-sm">
+        <div class="bg-zinc-900 border border-zinc-700 rounded-xl w-[480px] max-w-[92vw] flex flex-col shadow-2xl overflow-hidden">
+            <div class="p-4 border-b border-zinc-800 bg-zinc-950/60">
+                <h3 class="text-sm font-bold text-purple-400 mono">IMPORT OBSIDIAN CANVAS</h3>
+            </div>
+            <div class="p-4 space-y-3">
+                <p id="obsidian-import-summary" class="text-xs text-zinc-300 leading-relaxed"></p>
+                <div id="obsidian-missing-files-list" class="max-h-36 overflow-y-auto bg-zinc-950/70 border border-zinc-800 rounded p-2 text-[11px] text-zinc-400 mono space-y-1"></div>
+                <div class="flex flex-col gap-2 pt-1">
+                    <button id="btn-obsidian-pick-vault" class="w-full py-2 px-3 rounded-lg bg-purple-950/80 hover:bg-purple-900 border border-purple-700 text-purple-200 text-xs mono font-bold transition-colors">Select Obsidian Vault Folder (Resolve Linked Files)</button>
+                    <button id="btn-obsidian-import-now" class="w-full py-2 px-3 rounded-lg bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-700 text-emerald-300 text-xs mono font-bold transition-colors">Import Without Vault Files</button>
+                    <button id="btn-obsidian-cancel" class="w-full py-1.5 px-3 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-300 text-xs mono transition-colors">Cancel</button>
                 </div>
             </div>
         </div>
@@ -1199,6 +1242,7 @@
         const domLines = new Map();
         const domHitboxes = new Map();
         const domArrows = new Map();
+        const domStartArrows = new Map();
         const domLabels = new Map();
         const panCaptureOverlay = document.getElementById('pan-capture-overlay');
 
@@ -1250,14 +1294,185 @@
             return (typeof val === 'string' && /^#[0-9a-fA-F]{6}$/.test(val.trim())) ? val.trim() : fallback;
         }
 
+        function formatInlineMarkdown(escapedLine) {
+            if (!escapedLine) return '';
+            const tokens = [];
+            const pushToken = (html) => {
+                const key = `\u0000MDTOK_${tokens.length}\u0000`;
+                tokens.push(html);
+                return key;
+            };
+
+            let out = escapedLine;
+            // 1. Inline code spans first so contents are never formatted as markdown
+            out = out.replace(/`([^`\n]+?)`/g, (_, code) => pushToken(`<code class="md-code-inline">${code}</code>`));
+
+            // 2. Safe http(s) markdown links [label](https://...)
+            out = out.replace(/\[([^\]\n]+?)\]\((https?:\/\/[^\s)\n]+)\)/gi, (_, label, url) => {
+                return pushToken(`<a class="md-link" href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`);
+            });
+
+            // 3. Preserve existing Theory Board tags & markup
+            out = out.replace(/~~(.*?)~~/g, '<del class="opacity-70 text-red-400 decoration-red-500">$1</del>');
+            out = out.replace(/\(\((.*?)\)\)/g, '<span class="inline-block align-middle whitespace-nowrap border border-red-500/70 text-red-400 px-2 py-0.5 leading-none mx-0.5 text-center" style="border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;">$1</span>');
+            out = out.replace(/\[\[(.*?)\]\]/g, '<span class="speaker-tag">$1</span>');
+            out = out.replace(/\[(.*?)\]:/g, '<span class="speaker-tag">$1</span>');
+
+            // 4. Bold & italic markdown
+            out = out.replace(/\*\*\*([^*\n]+?)\*\*\*/g, '<strong class="text-zinc-100"><em>$1</em></strong>');
+            out = out.replace(/\*\*([^*\n]+?)\*\*/g, '<strong class="text-zinc-100">$1</strong>');
+            out = out.replace(/(^|[^\w])__([^_\n]+?)__(?=[^\w]|$)/g, '$1<strong class="text-zinc-100">$2</strong>');
+            out = out.replace(/(^|[^*])\*([^*\n]+?)\*(?!\*)/g, '$1<em class="text-zinc-300">$2</em>');
+            out = out.replace(/(^|[^\w])_([^_\n]+?)_(?=[^\w]|$)/g, '$1<em class="text-zinc-300">$2</em>');
+
+            // 5. Restore protected inline code & links
+            out = out.replace(/\u0000MDTOK_(\d+)\u0000/g, (_, idx) => tokens[Number(idx)] || '');
+            return out;
+        }
+
         function formatText(s) {
             if (!s) return '';
-            s = escapeHtml(s);
-            s = s.replace(/~~(.*?)~~/g, '<del class="opacity-70 text-red-400 decoration-red-500">$1</del>');
-            s = s.replace(/\(\((.*?)\)\)/g, '<span class="inline-block align-middle whitespace-nowrap border border-red-500/70 text-red-400 px-2 py-0.5 leading-none mx-0.5 text-center" style="border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;">$1</span>');
-            s = s.replace(/\[\[(.*?)\]\]/g, '<span class="speaker-tag">$1</span>');
-            s = s.replace(/\[(.*?)\]:/g, '<span class="speaker-tag">$1</span>');
-            return s;
+            let escaped = escapeHtml(String(s).replace(/\r\n?/g, '\n'));
+
+            // Extract fenced code blocks ```lang ... ``` before line parsing
+            const codeBlocks = [];
+            escaped = escaped.replace(/(^|\n)```([^\n]*)\n([\s\S]*?)```(?=\n|$)/g, (_, lead, _lang, body) => {
+                const idx = codeBlocks.length;
+                codeBlocks.push(`<pre class="md-code-block">${body.replace(/\n$/, '')}</pre>`);
+                return `${lead}\u0000MDBLOCK_${idx}\u0000`;
+            });
+
+            const lines = escaped.split('\n');
+            const outParts = [];
+            let i = 0;
+
+            const isTableSep = (ln) => /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?\s*$/.test(ln);
+            const splitTableRow = (ln) => ln.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim());
+
+            while (i < lines.length) {
+                const line = lines[i];
+
+                // Fenced code block token
+                const blkMatch = line.trim().match(/^\u0000MDBLOCK_(\d+)\u0000$/);
+                if (blkMatch) {
+                    outParts.push({ block: true, html: codeBlocks[Number(blkMatch[1])] || '' });
+                    i++;
+                    continue;
+                }
+
+                // Markdown pipe table (header row + separator row)
+                if (i + 1 < lines.length && line.includes('|') && isTableSep(lines[i + 1])) {
+                    const headers = splitTableRow(line);
+                    let tbl = '<table class="md-table"><thead><tr>' +
+                        headers.map(h => `<th>${formatInlineMarkdown(h)}</th>`).join('') +
+                        '</tr></thead><tbody>';
+                    i += 2;
+                    while (i < lines.length && lines[i].includes('|') && !isTableSep(lines[i])) {
+                        const cells = splitTableRow(lines[i]);
+                        tbl += '<tr>' + headers.map((_, ci) => `<td>${formatInlineMarkdown(cells[ci] || '')}</td>`).join('') + '</tr>';
+                        i++;
+                    }
+                    tbl += '</tbody></table>';
+                    outParts.push({ block: true, html: tbl });
+                    continue;
+                }
+
+                // Obsidian Callout (> [!type] Optional Title)
+                const calloutMatch = line.match(/^&gt;\s*\[!([a-zA-Z0-9_-]+)\][+-]?\s*(.*)$/);
+                if (calloutMatch) {
+                    const kindRaw = calloutMatch[1].toLowerCase();
+                    const titleText = calloutMatch[2].trim() || calloutMatch[1].toUpperCase();
+                    let cls = 'md-callout';
+                    if (['info', 'note', 'abstract', 'summary', 'tldr', 'todo'].includes(kindRaw)) cls += ' md-callout-info';
+                    else if (['tip', 'hint', 'important', 'success', 'check', 'done'].includes(kindRaw)) cls += ' md-callout-tip';
+                    else if (['warning', 'caution', 'attention', 'question', 'help', 'faq'].includes(kindRaw)) cls += ' md-callout-warn';
+                    else if (['danger', 'error', 'bug', 'failure', 'fail', 'missing', 'example'].includes(kindRaw)) cls += ' md-callout-danger';
+                    const bodyLines = [];
+                    i++;
+                    while (i < lines.length && /^&gt;\s?(.*)$/.test(lines[i])) {
+                        bodyLines.push(formatInlineMarkdown(lines[i].replace(/^&gt;\s?/, '')));
+                        i++;
+                    }
+                    const bodyHtml = bodyLines.length ? `<div>${bodyLines.join('\n')}</div>` : '';
+                    outParts.push({
+                        block: true,
+                        html: `<div class="${cls}"><span class="md-callout-title">${formatInlineMarkdown(titleText)}</span>${bodyHtml}</div>`
+                    });
+                    continue;
+                }
+
+                // Blockquote (> ...)
+                const quoteMatch = line.match(/^&gt;\s?(.*)$/);
+                if (quoteMatch) {
+                    const qLines = [formatInlineMarkdown(quoteMatch[1])];
+                    i++;
+                    while (i < lines.length && /^&gt;\s?(.*)$/.test(lines[i]) && !/^&gt;\s*\[!/.test(lines[i])) {
+                        qLines.push(formatInlineMarkdown(lines[i].replace(/^&gt;\s?/, '')));
+                        i++;
+                    }
+                    outParts.push({ block: true, html: `<div class="md-quote">${qLines.join('\n')}</div>` });
+                    continue;
+                }
+
+                // Horizontal rule
+                if (/^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/.test(line)) {
+                    outParts.push({ block: true, html: '<hr class="md-hr">' });
+                    i++;
+                    continue;
+                }
+
+                // Headings (# .. ######)
+                const hMatch = line.match(/^(#{1,6})\s+(.+?)\s*#*$/);
+                if (hMatch) {
+                    const lvl = Math.min(3, hMatch[1].length);
+                    outParts.push({ block: true, html: `<div class="md-h${lvl}">${formatInlineMarkdown(hMatch[2])}</div>` });
+                    i++;
+                    continue;
+                }
+
+                // Task checkboxes (- [ ] / - [x])
+                const taskMatch = line.match(/^(\s*)[-*+]\s+\[([ xX])\]\s+(.*)$/);
+                if (taskMatch) {
+                    const checked = taskMatch[2].toLowerCase() === 'x';
+                    const indent = Math.min(48, Math.floor(taskMatch[1].length / 2) * 14);
+                    const glyph = checked
+                        ? '<span class="text-emerald-400 mr-1.5 font-bold">☑</span>'
+                        : '<span class="text-zinc-500 mr-1.5">☐</span>';
+                    const textHtml = formatInlineMarkdown(taskMatch[3]);
+                    outParts.push({
+                        block: true,
+                        html: `<div class="md-task" style="padding-left:${indent}px">${glyph}<span class="${checked ? 'line-through text-zinc-500' : ''}">${textHtml}</span></div>`
+                    });
+                    i++;
+                    continue;
+                }
+
+                // Unordered bullets (- / * / +)
+                const ulMatch = line.match(/^(\s*)[-*+]\s+(.*)$/);
+                if (ulMatch) {
+                    const indent = Math.min(48, Math.floor(ulMatch[1].length / 2) * 14);
+                    outParts.push({
+                        block: true,
+                        html: `<div class="md-li" style="padding-left:${indent}px"><span class="text-green-400 mr-1.5">•</span>${formatInlineMarkdown(ulMatch[2])}</div>`
+                    });
+                    i++;
+                    continue;
+                }
+
+                outParts.push({ block: false, html: formatInlineMarkdown(line) });
+                i++;
+            }
+
+            let res = '';
+            for (let p = 0; p < outParts.length; p++) {
+                const cur = outParts[p];
+                if (p > 0) {
+                    const prev = outParts[p - 1];
+                    if (!prev.block && !cur.block) res += '\n';
+                }
+                res += cur.html;
+            }
+            return res;
         }
 
         function showAlert(msg) {
@@ -1393,7 +1608,9 @@
             document.getElementById('btn-screenshot').addEventListener('click', exportBoardPNG);
 
             document.getElementById('btn-import-trigger').addEventListener('click', () => document.getElementById('import-input').click());
+            document.getElementById('btn-import-obsidian').addEventListener('click', () => document.getElementById('obsidian-canvas-input').click());
             document.getElementById('import-input').addEventListener('change', importBoard);
+            document.getElementById('obsidian-canvas-input').addEventListener('change', importBoard);
             document.getElementById('image-upload-input').addEventListener('change', handleImageUpload);
             document.getElementById('audio-upload-input').addEventListener('change', handleAudioUpload);
             
@@ -1586,6 +1803,11 @@
                 const conn = boardData.connections.find(c => c.id === state.contextTargetId);
                 if (conn) {
                     conn.mirrored = !conn.mirrored;
+                    if (conn.source === conn.target && !conn.sourceAnchor && !conn.targetAnchor) {
+                        const sides = ['top-right', 'bottom-right', 'bottom-left', 'top-left'];
+                        const idx = sides.indexOf(conn.loopSide || 'top-right');
+                        conn.loopSide = sides[(idx + 1) % sides.length];
+                    }
                     if (Array.isArray(conn.waypoints) && conn.waypoints.length > 0) {
                         conn.waypoints = conn.waypoints.map(w => ({
                             u: w.u,
@@ -2054,6 +2276,88 @@
             return `${baseName} ${n}`;
         }
 
+        function autoFitImportedNotes() {
+            const allItems = boardData.items || [];
+            if (allItems.length === 0) return false;
+
+            const frameChildren = new Map();
+            const frames = allItems
+                .filter(it => it && it.type === 'frame')
+                .map(fr => {
+                    const frEl = domItems.get(fr.id);
+                    const fw = (frEl && frEl.offsetWidth) || Number(fr.width) || 400;
+                    const fh = (frEl && frEl.offsetHeight) || Number(fr.height) || 300;
+                    return { frame: fr, fx: Number(fr.x) || 0, fy: Number(fr.y) || 0, fw, fh, area: fw * fh };
+                })
+                .sort((a, b) => a.area - b.area);
+
+            frames.forEach(entry => {
+                const kids = [];
+                allItems.forEach(it => {
+                    if (!it || it.id === entry.frame.id) return;
+                    if (it.type !== 'note' && it.type !== 'frame') return;
+                    const el = domItems.get(it.id);
+                    const iw = (el && el.offsetWidth) || Number(it.width) || 260;
+                    const ih = (el && el.offsetHeight) || Number(it.height) || 180;
+                    const cx = (Number(it.x) || 0) + iw / 2;
+                    const cy = (Number(it.y) || 0) + ih / 2;
+                    if (cx >= entry.fx && cx <= entry.fx + entry.fw && cy >= entry.fy && cy <= entry.fy + entry.fh) {
+                        kids.push(it);
+                    }
+                });
+                frameChildren.set(entry.frame.id, kids);
+            });
+
+            let didGrow = false;
+            allItems.forEach(item => {
+                if (!item || item.type !== 'note') return;
+                const el = domItems.get(item.id);
+                const nc = el ? el.querySelector('.node-content') : null;
+                if (!el || !nc) return;
+
+                const overflowY = nc.scrollHeight - nc.clientHeight;
+                if (overflowY > 1) {
+                    const currentH = el.offsetHeight || Number(item.height) || 100;
+                    let nextH = Math.ceil(currentH + overflowY + 6);
+                    item.height = nextH;
+                    el.style.height = `${nextH}px`;
+                    didGrow = true;
+
+                    const rem = nc.scrollHeight - nc.clientHeight;
+                    if (rem > 1) {
+                        nextH = Math.ceil(nextH + rem + 4);
+                        item.height = nextH;
+                        el.style.height = `${nextH}px`;
+                    }
+                }
+            });
+
+            if (didGrow) {
+                frames.forEach(entry => {
+                    const fr = entry.frame;
+                    const frEl = domItems.get(fr.id);
+                    const kids = frameChildren.get(fr.id) || [];
+                    let maxBottom = -Infinity;
+                    kids.forEach(k => {
+                        const kEl = domItems.get(k.id);
+                        const kh = (kEl && kEl.offsetHeight) || Number(k.height) || 0;
+                        const bottom = (Number(k.y) || 0) + kh;
+                        if (bottom > maxBottom) maxBottom = bottom;
+                    });
+                    const curFrH = (frEl && frEl.offsetHeight) || Number(fr.height) || 0;
+                    if (Number.isFinite(maxBottom) && maxBottom + 20 > (Number(fr.y) || 0) + curFrH) {
+                        const nextFrH = Math.ceil(maxBottom + 20 - (Number(fr.y) || 0));
+                        fr.height = nextFrH;
+                        if (frEl) frEl.style.height = `${nextFrH}px`;
+                    }
+                });
+                updateConnections();
+                updateMinimap();
+            }
+
+            return didGrow;
+        }
+
         function applyImportedBoardData(parsed, storageId, newBoardName = null, isLocalOnly = false, explicitBoardId = null) {
             if (window.collabClearPromotedSession) window.collabClearPromotedSession();
             const meta = getBoardsMeta();
@@ -2079,9 +2383,26 @@
             };
             renderBoardSelector();
             renderAll(true);
+            autoFitImportedNotes();
             updateSidebar();
             saveState();
-            resetView();
+            const shouldFitView = !!(parsed && parsed._fitViewOnImport && (parsed.items || []).length > 0);
+            if (shouldFitView) {
+                fitBoardToView();
+                requestAnimationFrame(() => fitBoardToView());
+            } else {
+                resetView();
+            }
+            if (document.fonts && document.fonts.status !== 'loaded' && document.fonts.ready) {
+                const expectedStorageId = storageId;
+                document.fonts.ready.then(() => {
+                    if (getBoardsMeta().activeId !== expectedStorageId) return;
+                    if (autoFitImportedNotes()) {
+                        saveState();
+                        if (shouldFitView) fitBoardToView();
+                    }
+                });
+            }
             if (window.collabClearUndoHistory) window.collabClearUndoHistory();
             if (window.collabOnBoardChanged) window.collabOnBoardChanged();
         }
@@ -2163,6 +2484,633 @@
             if (e.target.id === 'import-cloud-conflict-modal') closeImportCloudConflictModal();
         });
 
+        let pendingObsidianImport = null;
+
+        function closeObsidianImportModal() {
+            pendingObsidianImport = null;
+            const modal = document.getElementById('obsidian-import-modal');
+            if (modal) modal.style.display = 'none';
+        }
+
+        function isObsidianCanvasData(parsed) {
+            return !!(
+                parsed &&
+                typeof parsed === 'object' &&
+                !Array.isArray(parsed.items) &&
+                (Array.isArray(parsed.nodes) || Array.isArray(parsed.edges))
+            );
+        }
+
+        function mapObsidianColor(rawColor, fallback = '') {
+            if (typeof rawColor !== 'string') return fallback;
+            const trimmed = rawColor.trim();
+            if (!trimmed) return fallback;
+            const presets = {
+                '1': '#ef4444',
+                '2': '#f97316',
+                '3': '#eab308',
+                '4': '#4ade80',
+                '5': '#22d3ee',
+                '6': '#a855f7'
+            };
+            if (presets[trimmed]) return presets[trimmed];
+            const shortHex = trimmed.match(/^#([0-9a-fA-F]{3})$/);
+            if (shortHex) {
+                const h = shortHex[1];
+                return `#${h[0]}${h[0]}${h[1]}${h[1]}${h[2]}${h[2]}`.toLowerCase();
+            }
+            return sanitizeHexColor(trimmed, fallback);
+        }
+
+        function stripYamlFrontmatter(mdText) {
+            if (typeof mdText !== 'string') return '';
+            return mdText.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '');
+        }
+
+        function extractObsidianSubpathSection(mdText, subpath) {
+            if (!subpath || typeof mdText !== 'string') return mdText || '';
+            const clean = String(subpath).trim().replace(/^#+/, '');
+            if (!clean) return mdText;
+            const lines = mdText.split(/\r?\n/);
+            if (clean.startsWith('^')) {
+                const blockId = clean.slice(1).trim();
+                for (let i = 0; i < lines.length; i++) {
+                    const m = lines[i].match(new RegExp(`\\s\\^${blockId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`));
+                    if (m) {
+                        return lines[i].slice(0, m.index).trim();
+                    }
+                }
+                return mdText;
+            }
+            const targetNorm = clean.replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+            let startIdx = -1;
+            let startLevel = 7;
+            for (let i = 0; i < lines.length; i++) {
+                const hm = lines[i].match(/^(#{1,6})\s+(.+?)\s*#*$/);
+                if (!hm) continue;
+                const hNorm = hm[2].replace(/[*_`~[\]]/g, '').replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+                if (hNorm === targetNorm) {
+                    startIdx = i;
+                    startLevel = hm[1].length;
+                    break;
+                }
+            }
+            if (startIdx === -1) return mdText;
+            let endIdx = lines.length;
+            for (let i = startIdx + 1; i < lines.length; i++) {
+                const hm = lines[i].match(/^(#{1,6})\s+/);
+                if (hm && hm[1].length <= startLevel) {
+                    endIdx = i;
+                    break;
+                }
+            }
+            return lines.slice(startIdx, endIdx).join('\n').trim();
+        }
+
+        function extractNoteTitleAndBody(rawText, fallbackTitle = 'Obsidian Note') {
+            const text = String(rawText || '').replace(/^\s*\r?\n/, '');
+            const lines = text.split(/\r?\n/);
+            if (lines.length === 0) return { title: fallbackTitle, content: '' };
+            const firstTrim = lines[0].trim();
+            const headingMatch = firstTrim.match(/^#{1,6}\s+(.+?)\s*#*$/);
+            if (headingMatch) {
+                const title = headingMatch[1].replace(/[*_`]/g, '').trim() || fallbackTitle;
+                const content = lines.slice(1).join('\n').replace(/^\s*\r?\n/, '').trimEnd();
+                return { title, content };
+            }
+            const boldHeadingMatch = lines.length >= 2 && firstTrim.match(/^\*\*(.{1,64})\*\*$/);
+            if (boldHeadingMatch) {
+                const title = boldHeadingMatch[1].trim() || fallbackTitle;
+                const content = lines.slice(1).join('\n').replace(/^\s*\r?\n/, '').trimEnd();
+                return { title, content };
+            }
+            return { title: fallbackTitle, content: text.trimEnd() };
+        }
+
+        function parseYouTubeEmbedUrl(url) {
+            if (typeof url !== 'string') return '';
+            const match = url.trim().match(/(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/|youtube\.com\/shorts\/)([^"&?\/\s]{11})/i);
+            return (match && match[1]) ? `https://www.youtube.com/embed/${match[1]}` : '';
+        }
+
+        function matchVaultFile(relPath, vaultFiles) {
+            if (!relPath || !Array.isArray(vaultFiles) || vaultFiles.length === 0) return null;
+            const normTarget = String(relPath).replace(/\\/g, '/').replace(/^\.?\//, '').trim().toLowerCase();
+            if (!normTarget) return null;
+            const targetBase = normTarget.split('/').pop();
+
+            let suffixMatch = null;
+            let baseMatch = null;
+            for (let i = 0; i < vaultFiles.length; i++) {
+                const f = vaultFiles[i];
+                if (!f) continue;
+                const rel = String(f.webkitRelativePath || f.name || '').replace(/\\/g, '/').toLowerCase();
+                const withoutRoot = rel.includes('/') ? rel.slice(rel.indexOf('/') + 1) : rel;
+                if (withoutRoot === normTarget || rel === normTarget) return f;
+                if (!suffixMatch && (rel.endsWith('/' + normTarget) || withoutRoot.endsWith('/' + normTarget))) {
+                    suffixMatch = f;
+                }
+                const fBase = (f.name || '').toLowerCase();
+                if (!baseMatch && fBase === targetBase) {
+                    baseMatch = f;
+                }
+            }
+            return suffixMatch || baseMatch;
+        }
+
+        function readFileAsText(file) {
+            return new Promise((resolve, reject) => {
+                const r = new FileReader();
+                r.onload = () => resolve(typeof r.result === 'string' ? r.result : '');
+                r.onerror = () => reject(r.error || new Error('Failed to read file'));
+                r.readAsText(file);
+            });
+        }
+
+        async function convertObsidianCanvasToBoard(canvasData, boardName, vaultFiles = null) {
+            const rawNodes = Array.isArray(canvasData && canvasData.nodes) ? canvasData.nodes : [];
+            const rawEdges = Array.isArray(canvasData && canvasData.edges) ? canvasData.edges : [];
+
+            let minX = Infinity;
+            let minY = Infinity;
+            for (let i = 0; i < rawNodes.length; i++) {
+                const n = rawNodes[i];
+                if (!n || typeof n !== 'object') continue;
+                const nx = Number(n.x);
+                const ny = Number(n.y);
+                if (Number.isFinite(nx) && nx < minX) minX = nx;
+                if (Number.isFinite(ny) && ny < minY) minY = ny;
+            }
+            const shiftX = (Number.isFinite(minX) && minX < 80) ? Math.round(120 - minX) : 0;
+            const shiftY = (Number.isFinite(minY) && minY < 80) ? Math.round(120 - minY) : 0;
+
+            const idMap = new Map();
+            rawNodes.forEach(n => {
+                if (n && n.id) idMap.set(String(n.id), generateId());
+            });
+
+            // Sort groups descending by area so outer containers come first, and calculate nesting depth for zIndex (0..8)
+            const groupNodes = rawNodes
+                .filter(n => n && n.type === 'group')
+                .map(n => {
+                    const gx = Number(n.x) || 0;
+                    const gy = Number(n.y) || 0;
+                    const gw = Math.max(180, Number.isFinite(Number(n.width)) && Number(n.width) > 0 ? Math.round(Number(n.width)) : 400);
+                    const gh = Math.max(120, Number.isFinite(Number(n.height)) && Number(n.height) > 0 ? Math.round(Number(n.height)) : 300);
+                    return { node: n, gx, gy, gw, gh, area: gw * gh };
+                })
+                .sort((a, b) => b.area - a.area);
+
+            const groupDepthMap = new Map();
+            for (let i = 0; i < groupNodes.length; i++) {
+                const g = groupNodes[i];
+                const cx = g.gx + g.gw / 2;
+                const cy = g.gy + g.gh / 2;
+                let depth = 0;
+                for (let j = 0; j < i; j++) {
+                    const outer = groupNodes[j];
+                    if (cx >= outer.gx && cx <= outer.gx + outer.gw && cy >= outer.gy && cy <= outer.gy + outer.gh) {
+                        depth++;
+                    }
+                }
+                groupDepthMap.set(g.node, Math.min(8, depth));
+            }
+
+            const orderedNodes = [
+                ...groupNodes.map(g => g.node),
+                ...rawNodes.filter(n => n && n.type !== 'group')
+            ];
+
+            const imageExts = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp', 'avif']);
+            const audioExts = new Set(['mp3', 'wav', 'ogg', 'm4a', 'flac', 'webm']);
+            const codeExtMap = {
+                py: 'python',
+                js: 'javascript', mjs: 'javascript', cjs: 'javascript', jsx: 'javascript',
+                ts: 'typescript', tsx: 'typescript',
+                html: 'html', htm: 'html', vue: 'html', svelte: 'html',
+                css: 'css', scss: 'css', less: 'css',
+                c: 'c', h: 'c',
+                cpp: 'cpp', cc: 'cpp', cxx: 'cpp', hpp: 'cpp',
+                cs: 'csharp',
+                java: 'java', kt: 'java',
+                go: 'go',
+                rs: 'rust',
+                sql: 'sql',
+                yaml: 'yaml', yml: 'yaml',
+                xml: 'xml',
+                sh: 'bash', bash: 'bash', zsh: 'bash', ps1: 'bash',
+                bat: 'bat', cmd: 'bat',
+                json: 'json', jsonc: 'json',
+                toml: 'text', ini: 'text', env: 'text', cfg: 'text', conf: 'text', log: 'text', csv: 'text',
+                rb: 'text', php: 'text', lua: 'text', r: 'text', swift: 'text'
+            };
+
+            const items = [];
+            let zCursor = 10;
+
+            for (let i = 0; i < orderedNodes.length; i++) {
+                const node = orderedNodes[i];
+                if (!node || typeof node !== 'object') continue;
+                const id = idMap.get(String(node.id)) || generateId();
+                const x = Math.round((Number(node.x) || 0) + shiftX);
+                const y = Math.round((Number(node.y) || 0) + shiftY);
+                const rawW = Number(node.width);
+                const rawH = Number(node.height);
+                const color = mapObsidianColor(node.color, '');
+
+                if (node.type === 'group') {
+                    items.push({
+                        id,
+                        type: 'frame',
+                        x,
+                        y,
+                        width: Math.max(180, Number.isFinite(rawW) && rawW > 0 ? Math.round(rawW) : 400),
+                        height: Math.max(120, Number.isFinite(rawH) && rawH > 0 ? Math.round(rawH) : 300),
+                        title: (typeof node.label === 'string' && node.label.trim()) ? node.label.trim() : 'Group',
+                        color,
+                        zIndex: groupDepthMap.has(node) ? groupDepthMap.get(node) : 0,
+                        locked: false
+                    });
+                    continue;
+                }
+
+                const zIndex = zCursor++;
+
+                if (node.type === 'link') {
+                    const urlStr = typeof node.url === 'string' ? node.url.trim() : '';
+                    const ytEmbed = parseYouTubeEmbedUrl(urlStr);
+                    if (ytEmbed) {
+                        items.push({
+                            id,
+                            type: 'youtube',
+                            x,
+                            y,
+                            width: Math.max(300, Number.isFinite(rawW) && rawW > 0 ? Math.round(rawW) : 400),
+                            height: Math.max(200, Number.isFinite(rawH) && rawH > 0 ? Math.round(rawH) : 265),
+                            url: ytEmbed,
+                            zIndex,
+                            locked: false
+                        });
+                    } else {
+                        let hostTitle = 'Web Link';
+                        try { hostTitle = new URL(urlStr).hostname || 'Web Link'; } catch (e) {}
+                        items.push({
+                            id,
+                            type: 'note',
+                            x,
+                            y,
+                            width: Math.max(180, Number.isFinite(rawW) && rawW > 0 ? Math.round(rawW) : 280),
+                            height: Math.max(100, Number.isFinite(rawH) && rawH > 0 ? Math.round(rawH) : 140),
+                            title: hostTitle,
+                            content: urlStr,
+                            fontSize: 13,
+                            color,
+                            zIndex,
+                            locked: false
+                        });
+                    }
+                    continue;
+                }
+
+                if (node.type === 'file') {
+                    const relFile = typeof node.file === 'string' ? node.file.trim() : '';
+                    const subpath = typeof node.subpath === 'string' ? node.subpath.trim() : '';
+                    const baseName = relFile.replace(/\\/g, '/').split('/').pop() || 'Linked File';
+                    const dotIdx = baseName.lastIndexOf('.');
+                    const ext = dotIdx >= 0 ? baseName.slice(dotIdx + 1).toLowerCase() : '';
+                    const baseNoExt = dotIdx > 0 ? baseName.slice(0, dotIdx) : baseName;
+                    const matchedFile = vaultFiles ? matchVaultFile(relFile, vaultFiles) : null;
+
+                    if (matchedFile && imageExts.has(ext)) {
+                        try {
+                            const dataUrl = await blobToDataUrl(matchedFile);
+                            items.push({
+                                id,
+                                type: 'image',
+                                x,
+                                y,
+                                width: Math.max(150, Number.isFinite(rawW) && rawW > 0 ? Math.round(rawW) : 300),
+                                url: dataUrl,
+                                caption: baseNoExt,
+                                fontSize: 12,
+                                zIndex,
+                                locked: false
+                            });
+                            continue;
+                        } catch (err) {}
+                    }
+
+                    if (matchedFile && audioExts.has(ext)) {
+                        try {
+                            const dataUrl = await blobToDataUrl(matchedFile);
+                            items.push({
+                                id,
+                                type: 'audio',
+                                x,
+                                y,
+                                width: Math.max(280, Number.isFinite(rawW) && rawW > 0 ? Math.round(rawW) : 350),
+                                url: dataUrl,
+                                title: baseNoExt,
+                                zIndex,
+                                locked: false
+                            });
+                            continue;
+                        } catch (err) {}
+                    }
+
+                    if (matchedFile && codeExtMap[ext]) {
+                        try {
+                            const codeText = await readFileAsText(matchedFile);
+                            items.push({
+                                id,
+                                type: 'code',
+                                x,
+                                y,
+                                width: Math.max(260, Number.isFinite(rawW) && rawW > 0 ? Math.round(rawW) : 420),
+                                height: Math.max(160, Number.isFinite(rawH) && rawH > 0 ? Math.round(rawH) : 280),
+                                title: baseName,
+                                language: codeExtMap[ext],
+                                content: codeText,
+                                fontSize: 12,
+                                color,
+                                zIndex,
+                                locked: false
+                            });
+                            continue;
+                        } catch (err) {}
+                    }
+
+                    if (matchedFile && (ext === 'md' || ext === 'txt' || ext === '')) {
+                        try {
+                            let mdText = stripYamlFrontmatter(await readFileAsText(matchedFile));
+                            if (subpath) mdText = extractObsidianSubpathSection(mdText, subpath);
+                            const title = subpath ? `${baseNoExt} (${subpath.replace(/^#+/, '')})` : baseNoExt;
+                            items.push({
+                                id,
+                                type: 'note',
+                                x,
+                                y,
+                                width: Math.max(180, Number.isFinite(rawW) && rawW > 0 ? Math.round(rawW) : 300),
+                                height: Math.max(120, Number.isFinite(rawH) && rawH > 0 ? Math.round(rawH) : 220),
+                                title,
+                                content: mdText.trim(),
+                                fontSize: 14,
+                                color,
+                                zIndex,
+                                locked: false
+                            });
+                            continue;
+                        } catch (err) {}
+                    }
+
+                    // Fallback placeholder for unresolved or non-embeddable vault files
+                    items.push({
+                        id,
+                        type: 'note',
+                        x,
+                        y,
+                        width: Math.max(180, Number.isFinite(rawW) && rawW > 0 ? Math.round(rawW) : 260),
+                        height: Math.max(100, Number.isFinite(rawH) && rawH > 0 ? Math.round(rawH) : 140),
+                        title: subpath ? `${baseNoExt} (${subpath.replace(/^#+/, '')})` : (baseNoExt || 'Linked File'),
+                        content: `[Obsidian file: ${relFile}${subpath}]`,
+                        fontSize: 13,
+                        color,
+                        zIndex,
+                        locked: false
+                    });
+                    continue;
+                }
+
+                // Default / "text" node
+                const rawText = typeof node.text === 'string' ? node.text : '';
+                const trimmedText = rawText.trim();
+                const mdImgMatch = trimmedText.match(/^!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)$/);
+                const directImgMatch = !mdImgMatch && trimmedText.match(/^(https?:\/\/\S+\.(?:png|jpe?g|gif|webp|svg|avif)(?:\?\S*)?)$/i);
+                if (mdImgMatch || directImgMatch) {
+                    items.push({
+                        id,
+                        type: 'image',
+                        x,
+                        y,
+                        width: Math.max(150, Number.isFinite(rawW) && rawW > 0 ? Math.round(rawW) : 300),
+                        url: mdImgMatch ? mdImgMatch[2] : directImgMatch[1],
+                        caption: mdImgMatch ? mdImgMatch[1].trim() : '',
+                        fontSize: 12,
+                        zIndex,
+                        locked: false
+                    });
+                    continue;
+                }
+
+                const ytTextEmbed = (!/\s/.test(trimmedText) && trimmedText) ? parseYouTubeEmbedUrl(trimmedText) : '';
+                if (ytTextEmbed) {
+                    items.push({
+                        id,
+                        type: 'youtube',
+                        x,
+                        y,
+                        width: Math.max(300, Number.isFinite(rawW) && rawW > 0 ? Math.round(rawW) : 400),
+                        height: Math.max(200, Number.isFinite(rawH) && rawH > 0 ? Math.round(rawH) : 265),
+                        url: ytTextEmbed,
+                        zIndex,
+                        locked: false
+                    });
+                    continue;
+                }
+
+                const { title, content } = extractNoteTitleAndBody(rawText, 'Obsidian Note');
+                items.push({
+                    id,
+                    type: 'note',
+                    x,
+                    y,
+                    width: Math.max(150, Number.isFinite(rawW) && rawW > 0 ? Math.round(rawW) : 260),
+                    height: Math.max(100, Number.isFinite(rawH) && rawH > 0 ? Math.round(rawH) : 180),
+                    title,
+                    content,
+                    fontSize: 14,
+                    color,
+                    zIndex,
+                    locked: false
+                });
+            }
+
+            const nodeCenters = new Map();
+            items.forEach(it => {
+                const w = Number(it.width) || 260;
+                const h = Number(it.height) || (it.type === 'image' ? 200 : 180);
+                nodeCenters.set(it.id, { cx: it.x + w / 2, cy: it.y + h / 2 });
+            });
+
+            const resolveSelfLoopSide = (s1, s2) => {
+                const pair = new Set([s1, s2].filter(Boolean));
+                if (pair.has('top') && pair.has('right')) return 'top-right';
+                if (pair.has('bottom') && pair.has('right')) return 'bottom-right';
+                if (pair.has('bottom') && pair.has('left')) return 'bottom-left';
+                if (pair.has('top') && pair.has('left')) return 'top-left';
+                if (pair.size === 1) {
+                    const only = Array.from(pair)[0];
+                    if (['top', 'right', 'bottom', 'left'].includes(only)) return only;
+                }
+                return 'top-right';
+            };
+
+            const connections = [];
+            for (let i = 0; i < rawEdges.length; i++) {
+                const edge = rawEdges[i];
+                if (!edge || typeof edge !== 'object') continue;
+                const fromId = idMap.get(String(edge.fromNode));
+                const toId = idMap.get(String(edge.toNode));
+                if (!fromId || !toId) continue;
+
+                const fromEnd = edge.fromEnd || 'none';
+                const toEnd = edge.toEnd !== undefined ? edge.toEnd : 'arrow';
+                let source = fromId;
+                let target = toId;
+                let sSide = edge.fromSide || '';
+                let tSide = edge.toSide || '';
+                let type = 'solid';
+                if (fromEnd === 'arrow' && toEnd === 'arrow') {
+                    type = 'double-arrow';
+                } else if (toEnd === 'arrow') {
+                    type = 'arrow';
+                } else if (fromEnd === 'arrow') {
+                    source = toId;
+                    target = fromId;
+                    sSide = edge.toSide || '';
+                    tSide = edge.fromSide || '';
+                    type = 'arrow';
+                }
+
+                const connObj = {
+                    id: generateId(),
+                    source,
+                    target,
+                    type,
+                    color: mapObsidianColor(edge.color, '#4ade80'),
+                    thickness: 2,
+                    label: typeof edge.label === 'string' ? edge.label.trim() : '',
+                    mirrored: false
+                };
+
+                if (source === target) {
+                    connObj.loopSide = resolveSelfLoopSide(sSide, tSide);
+                    connections.push(connObj);
+                    continue;
+                }
+
+                const horizFrom = sSide === 'left' || sSide === 'right';
+                const horizTo = tSide === 'left' || tSide === 'right';
+                const vertFrom = sSide === 'top' || sSide === 'bottom';
+                const vertTo = tSide === 'top' || tSide === 'bottom';
+
+                if ((horizFrom && vertTo) || (vertFrom && horizTo)) {
+                    const sC = nodeCenters.get(source);
+                    const tC = nodeCenters.get(target);
+                    if (sC && tC && Math.abs(tC.cx - sC.cx) >= 40 && Math.abs(tC.cy - sC.cy) >= 40) {
+                        const corner = horizFrom ? { x: tC.cx, y: sC.cy } : { x: sC.cx, y: tC.cy };
+                        const wp = typeof toNormalizedWaypoints === 'function'
+                            ? toNormalizedWaypoints(sC.cx, sC.cy, tC.cx, tC.cy, [corner])
+                            : [];
+                        if (wp.length > 0) {
+                            connObj.waypoints = wp;
+                            connObj.customRoute = 'curved';
+                        }
+                    }
+                    connObj.mirrored = horizFrom;
+                } else {
+                    connObj.mirrored = (horizFrom || horizTo) && !(vertFrom && vertTo);
+                }
+
+                connections.push(connObj);
+            }
+
+            return {
+                name: boardName,
+                items,
+                connections,
+                drawings: [],
+                _fitViewOnImport: true
+            };
+        }
+
+        function proceedWithParsedBoardImport(parsed, fallbackName) {
+            const importedName = (typeof parsed.name === 'string' && parsed.name.trim()) ? parsed.name.trim() : fallbackName;
+            const importedBoardId = (typeof parsed.boardId === 'string' && parsed.boardId.trim()) ? parsed.boardId.trim() : null;
+            const meta = getBoardsMeta();
+            const existing = meta.boards.find(b =>
+                (importedBoardId && b.id === importedBoardId) ||
+                (b.name || '').trim().toLowerCase() === importedName.toLowerCase()
+            );
+
+            if (existing) {
+                const altName = getNextNumberedBoardName(importedName, meta.boards);
+                pendingImportData = {
+                    parsed,
+                    existingId: existing.id,
+                    existingLocalOnly: !!existing.localOnly,
+                    altName,
+                    importedBoardId
+                };
+                document.getElementById('import-conflict-message').textContent =
+                    `A board "${existing.name || importedName}" already exists. Do you want to overwrite it (this replaces its current contents), or create it as a new board named "${altName}"?`;
+                document.getElementById('btn-import-create-new').textContent = `Create as "${altName}"`;
+                document.getElementById('import-conflict-modal').style.display = 'flex';
+                return;
+            }
+
+            finalizeBoardImport(parsed, importedBoardId, importedName, false, false);
+        }
+
+        function openObsidianImportModal(canvasData, boardName, fileNodes) {
+            pendingObsidianImport = { canvasData, boardName };
+            const totalNodes = Array.isArray(canvasData.nodes) ? canvasData.nodes.length : 0;
+            const totalEdges = Array.isArray(canvasData.edges) ? canvasData.edges.length : 0;
+            const summaryEl = document.getElementById('obsidian-import-summary');
+            if (summaryEl) {
+                summaryEl.textContent = `"${boardName}" has ${totalNodes} node(s), ${totalEdges} connection(s), and references ${fileNodes.length} local Obsidian vault file(s). Select your Obsidian Vault folder to embed images, audio, and Markdown notes, or import immediately without vault files.`;
+            }
+            const listEl = document.getElementById('obsidian-missing-files-list');
+            if (listEl) {
+                listEl.innerHTML = '';
+                fileNodes.forEach(n => {
+                    const row = document.createElement('div');
+                    row.className = 'truncate text-zinc-300';
+                    row.textContent = `• ${n.file}${n.subpath || ''}`;
+                    listEl.appendChild(row);
+                });
+            }
+            const modal = document.getElementById('obsidian-import-modal');
+            if (modal) modal.style.display = 'flex';
+        }
+
+        document.getElementById('btn-obsidian-pick-vault')?.addEventListener('click', () => {
+            document.getElementById('obsidian-vault-input')?.click();
+        });
+
+        document.getElementById('obsidian-vault-input')?.addEventListener('change', async (e) => {
+            const files = Array.from(e.target.files || []);
+            e.target.value = '';
+            if (!pendingObsidianImport || files.length === 0) return;
+            const { canvasData, boardName } = pendingObsidianImport;
+            closeObsidianImportModal();
+            const converted = await convertObsidianCanvasToBoard(canvasData, boardName, files);
+            proceedWithParsedBoardImport(converted, boardName);
+        });
+
+        document.getElementById('btn-obsidian-import-now')?.addEventListener('click', async () => {
+            if (!pendingObsidianImport) return;
+            const { canvasData, boardName } = pendingObsidianImport;
+            closeObsidianImportModal();
+            const converted = await convertObsidianCanvasToBoard(canvasData, boardName, null);
+            proceedWithParsedBoardImport(converted, boardName);
+        });
+
+        document.getElementById('btn-obsidian-cancel')?.addEventListener('click', closeObsidianImportModal);
+        document.getElementById('obsidian-import-modal')?.addEventListener('click', (e) => {
+            if (e.target.id === 'obsidian-import-modal') closeObsidianImportModal();
+        });
+
         function importBoard(e) {
             const file = e.target.files[0];
             if (!file) { e.target.value = ''; return; }
@@ -2175,39 +3123,25 @@
                 }
             }
             const reader = new FileReader();
-            reader.onload = (event) => {
+            reader.onload = async (event) => {
                 try {
                     const parsed = JSON.parse(event.target.result);
+                    const fallbackName = file.name.replace(/\.(json|canvas)$/i, '').trim() || 'Imported Board';
+                    if (isObsidianCanvasData(parsed)) {
+                        const fileNodes = (parsed.nodes || []).filter(n => n && n.type === 'file' && typeof n.file === 'string' && n.file.trim());
+                        if (fileNodes.length > 0) {
+                            openObsidianImportModal(parsed, fallbackName, fileNodes);
+                        } else {
+                            const converted = await convertObsidianCanvasToBoard(parsed, fallbackName, null);
+                            proceedWithParsedBoardImport(converted, fallbackName);
+                        }
+                        return;
+                    }
                     if (!parsed || !Array.isArray(parsed.items)) {
                         showAlert("Invalid board file");
                         return;
                     }
-                    const fallbackName = file.name.replace(/\.json$/i, '').trim() || 'Imported Board';
-                    const importedName = (typeof parsed.name === 'string' && parsed.name.trim()) ? parsed.name.trim() : fallbackName;
-                    const importedBoardId = (typeof parsed.boardId === 'string' && parsed.boardId.trim()) ? parsed.boardId.trim() : null;
-                    const meta = getBoardsMeta();
-                    const existing = meta.boards.find(b =>
-                        (importedBoardId && b.id === importedBoardId) ||
-                        (b.name || '').trim().toLowerCase() === importedName.toLowerCase()
-                    );
-
-                    if (existing) {
-                        const altName = getNextNumberedBoardName(importedName, meta.boards);
-                        pendingImportData = {
-                            parsed,
-                            existingId: existing.id,
-                            existingLocalOnly: !!existing.localOnly,
-                            altName,
-                            importedBoardId
-                        };
-                        document.getElementById('import-conflict-message').textContent =
-                            `A board "${existing.name || importedName}" already exists. Do you want to overwrite it (this replaces its current contents), or create it as a new board named "${altName}"?`;
-                        document.getElementById('btn-import-create-new').textContent = `Create as "${altName}"`;
-                        document.getElementById('import-conflict-modal').style.display = 'flex';
-                        return;
-                    }
-
-                    finalizeBoardImport(parsed, importedBoardId, importedName, false, false);
+                    proceedWithParsedBoardImport(parsed, fallbackName);
                 } catch (err) { showAlert("Invalid board file"); }
             };
             reader.readAsText(file); e.target.value = '';
@@ -2253,7 +3187,7 @@
             connectionsLayer.innerHTML = '';
             if (overlayConnectionsLayer) overlayConnectionsLayer.innerHTML = '';
             drawingsLayer.innerHTML = '';
-            domItems.clear(); domLines.clear(); domHitboxes.clear(); domArrows.clear(); domLabels.clear();
+            domItems.clear(); domLines.clear(); domHitboxes.clear(); domArrows.clear(); domStartArrows.clear(); domLabels.clear();
 
             // Sort so frames are strictly always behind other objects, then layer by zIndex
             boardData.items.sort((a, b) => {
@@ -2452,9 +3386,11 @@
                     else if (!item.height) existingEl.style.height = '';
                     setTimeout(() => existingEl.classList.remove('anim-move'), 260);
                 }
-                const zIndex = item.type === 'frame' ? 0 : (parseInt(item.zIndex, 10) || 10);
+                const zIndex = item.type === 'frame'
+                    ? Math.max(0, Math.min(8, parseInt(item.zIndex, 10) || 0))
+                    : Math.max(10, parseInt(item.zIndex, 10) || 10);
                 existingEl.style.zIndex = zIndex;
-                state.zIndexCounter = Math.max(state.zIndexCounter, zIndex);
+                if (item.type !== 'frame') state.zIndexCounter = Math.max(state.zIndexCounter, zIndex);
                 applyItemColor(existingEl, item);
 
                 const fontSize = Math.max(8, Math.min(72, parseInt(item.fontSize, 10) || (item.type === 'note' ? 14 : 12)));
@@ -2529,7 +3465,7 @@
             connectionsLayer.innerHTML = '';
             if (overlayConnectionsLayer) overlayConnectionsLayer.innerHTML = '';
             drawingsLayer.innerHTML = '';
-            domLines.clear(); domHitboxes.clear(); domArrows.clear(); domLabels.clear();
+            domLines.clear(); domHitboxes.clear(); domArrows.clear(); domStartArrows.clear(); domLabels.clear();
             boardData.items.forEach(item => {
                 if (item.type !== 'timeline') return;
                 const el = domItems.get(item.id);
@@ -2732,12 +3668,14 @@
             const y = Number(item.y) || 0;
             const width = Number(item.width) || 0;
             const height = item.height ? (Number(item.height) || 0) : (item.type === 'note' ? 250 : 0);
-            const zIndex = item.type === 'frame' ? 0 : (parseInt(item.zIndex, 10) || 10);
+            const zIndex = item.type === 'frame'
+                ? Math.max(0, Math.min(8, parseInt(item.zIndex, 10) || 0))
+                : Math.max(10, parseInt(item.zIndex, 10) || 10);
             el.style.transform = `translate(${x}px, ${y}px)`;
             el.style.width = width ? `${width}px` : 'auto';
             if (height) el.style.height = `${height}px`;
             el.style.zIndex = zIndex;
-            state.zIndexCounter = Math.max(state.zIndexCounter, zIndex);
+            if (item.type !== 'frame') state.zIndexCounter = Math.max(state.zIndexCounter, zIndex);
             
             const fontSize = Math.max(8, Math.min(72, parseInt(item.fontSize, 10) || (item.type === 'note' ? 14 : 12)));
             const isEditable = (!item.locked && !window.collabViewOnly) ? 'contenteditable="true"' : 'contenteditable="false"';
@@ -2785,7 +3723,7 @@
                 }
 
             } else if (item.type === 'code') {
-                const langs = ['python', 'javascript', 'bash', 'bat', 'json', 'text'];
+                const langs = ['python', 'javascript', 'typescript', 'html', 'css', 'c', 'cpp', 'csharp', 'java', 'go', 'rust', 'sql', 'yaml', 'xml', 'bash', 'bat', 'json', 'text'];
                 const currLang = item.language || 'python';
                 const langOptions = langs.map(l => `<option value="${l}" ${l === currLang ? 'selected' : ''}>${l}</option>`).join('');
                 el.innerHTML = `
@@ -2817,7 +3755,11 @@
                 el.querySelector('.download-code-btn').addEventListener('click', (e) => {
                     e.stopPropagation();
                     const cur = el._itemRef;
-                    const extMap = { python: '.py', javascript: '.js', bash: '.sh', bat: '.bat', json: '.json', text: '.txt' };
+                    const extMap = {
+                        python: '.py', javascript: '.js', typescript: '.ts', html: '.html', css: '.css',
+                        c: '.c', cpp: '.cpp', csharp: '.cs', java: '.java', go: '.go', rust: '.rs',
+                        sql: '.sql', yaml: '.yaml', xml: '.xml', bash: '.sh', bat: '.bat', json: '.json', text: '.txt'
+                    };
                     const ext = extMap[cur.language || 'python'] || '.txt';
                     const base = (cur.title || 'script').replace(/[^a-zA-Z0-9_\-. ]/g, '_').trim() || 'script';
                     const filename = base.toLowerCase().endsWith(ext) ? base : base + ext;
@@ -4088,10 +5030,12 @@
 
         function findBezierBorderTs(x1, y1, cx1, cy1, cx2, cy2, x2, y2, sW, sH, tW, tH) {
             let tStart = 0;
+            let startPt = { x: x1, y: y1, dx: x2 >= x1 ? 1 : -1, dy: y2 - y1 };
             for (let t = 0.005; t <= 0.995; t += 0.005) {
                 const pt = evalCubicBezier(x1, y1, cx1, cy1, cx2, cy2, x2, y2, t);
                 if (Math.abs(pt.x - x1) >= sW / 2 + 2 || Math.abs(pt.y - y1) >= sH / 2 + 2) {
                     tStart = t;
+                    startPt = pt;
                     break;
                 }
             }
@@ -4105,7 +5049,7 @@
                     break;
                 }
             }
-            return { tStart, tEnd, endPt };
+            return { tStart, tEnd, startPt, endPt };
         }
 
         function computeConnectionBezierControlPoints(x1, y1, x2, y2, sBoxW, sBoxH, tBoxW, tBoxH, mirrored) {
@@ -4343,11 +5287,14 @@
                     clipLineToRectBorder(x2, y2, tW, tH, x1, y1)
                 ];
             }
+            const first = work[0];
+            const second = work[1];
+            const startPt = { x: first.x, y: first.y, dx: second.x - first.x, dy: second.y - first.y };
             const last = work[work.length - 1];
             const prev = work[work.length - 2];
             const endPt = { x: last.x, y: last.y, dx: last.x - prev.x, dy: last.y - prev.y };
             const midPt = samplePolylineMidpoint(work);
-            return { pts: work, endPt, midPt };
+            return { pts: work, startPt, endPt, midPt };
         }
 
         function trimMultiCubicToBorders(segments, x1, y1, sW, sH, x2, y2, tW, tH) {
@@ -4400,6 +5347,10 @@
                 endPt = evalCubicBezier(last.x0, last.y0, last.cx1, last.cy1, last.cx2, last.cy2, last.x1, last.y1, 1);
             }
 
+            const startPt = segs.length > 0
+                ? evalCubicBezier(segs[0].x0, segs[0].y0, segs[0].cx1, segs[0].cy1, segs[0].cx2, segs[0].cy2, segs[0].x1, segs[0].y1, 0)
+                : { x: x1, y: y1, dx: x2 - x1 || 1, dy: y2 - y1 };
+
             const samplePts = [];
             for (let i = 0; i < segs.length; i++) {
                 const s = segs[i];
@@ -4409,15 +5360,15 @@
                 }
             }
             const midPt = samplePts.length > 0 ? samplePolylineMidpoint(samplePts) : { x: (x1 + x2) / 2, y: (y1 + y2) / 2 };
-            return { segments: segs, endPt, midPt };
+            return { segments: segs, startPt, endPt, midPt };
         }
 
-        function applyConnectionArrowhead(connId, connLayer, arrow, color, thickness, arrowPt) {
+        function applyConnectionArrowhead(connId, connLayer, arrow, color, thickness, arrowPt, arrowMap = domArrows, classPrefix = 'arrow') {
             if (!arrow) {
                 arrow = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
-                arrow.classList.add(`arrow-${connId}`, 'pointer-events-none');
+                arrow.classList.add(`${classPrefix}-${connId}`, 'pointer-events-none');
                 connLayer.appendChild(arrow);
-                domArrows.set(connId, arrow);
+                arrowMap.set(connId, arrow);
             } else if (arrow.parentNode !== connLayer) {
                 connLayer.appendChild(arrow);
             }
@@ -4433,6 +5384,71 @@
             const pts = `${arrowPt.x},${arrowPt.y} ${backX + perpX},${backY + perpY} ${backX - perpX},${backY - perpY}`;
             arrow.setAttribute('points', pts);
             return { size, tDirX, tDirY };
+        }
+
+        function computeSelfLoopBezier(x1, y1, sBoxW, sBoxH, loopSide = 'top-right') {
+            const hw = Math.max(12, sBoxW / 2) + 2;
+            const hh = Math.max(12, sBoxH / 2) + 2;
+            const spread = Math.max(48, Math.min(88, Math.min(Math.max(40, sBoxW), Math.max(40, sBoxH)) * 0.44));
+            const offX = Math.min(hw * 0.45, 42);
+            const offY = Math.min(hh * 0.45, 42);
+            let x0, y0, cx1, cy1, cx2, cy2, ex, ey;
+
+            switch (loopSide) {
+                case 'bottom-right':
+                    x0 = x1 + hw; y0 = y1 + hh * 0.35;
+                    cx1 = x0 + spread * 1.15; cy1 = y0;
+                    ex = x1 + hw * 0.35; ey = y1 + hh;
+                    cx2 = ex; cy2 = ey + spread * 1.15;
+                    break;
+                case 'bottom-left':
+                    x0 = x1 - hw * 0.35; y0 = y1 + hh;
+                    cx1 = x0; cy1 = y0 + spread * 1.15;
+                    ex = x1 - hw; ey = y1 + hh * 0.35;
+                    cx2 = ex - spread * 1.15; cy2 = ey;
+                    break;
+                case 'top-left':
+                    x0 = x1 - hw; y0 = y1 - hh * 0.35;
+                    cx1 = x0 - spread * 1.15; cy1 = y0;
+                    ex = x1 - hw * 0.35; ey = y1 - hh;
+                    cx2 = ex; cy2 = ey - spread * 1.15;
+                    break;
+                case 'top':
+                    x0 = x1 - offX; y0 = y1 - hh;
+                    cx1 = x0 - 18; cy1 = y0 - spread * 1.25;
+                    ex = x1 + offX; ey = y1 - hh;
+                    cx2 = ex + 18; cy2 = ey - spread * 1.25;
+                    break;
+                case 'right':
+                    x0 = x1 + hw; y0 = y1 - offY;
+                    cx1 = x0 + spread * 1.25; cy1 = y0 - 18;
+                    ex = x1 + hw; ey = y1 + offY;
+                    cx2 = ex + spread * 1.25; cy2 = ey + 18;
+                    break;
+                case 'bottom':
+                    x0 = x1 + offX; y0 = y1 + hh;
+                    cx1 = x0 + 18; cy1 = y0 + spread * 1.25;
+                    ex = x1 - offX; ey = y1 + hh;
+                    cx2 = ex - 18; cy2 = ey + spread * 1.25;
+                    break;
+                case 'left':
+                    x0 = x1 - hw; y0 = y1 + offY;
+                    cx1 = x0 - spread * 1.25; cy1 = y0 + 18;
+                    ex = x1 - hw; ey = y1 - offY;
+                    cx2 = ex - spread * 1.25; cy2 = ey - 18;
+                    break;
+                case 'top-right':
+                default:
+                    x0 = x1 + hw * 0.35; y0 = y1 - hh;
+                    cx1 = x0; cy1 = y0 - spread * 1.15;
+                    ex = x1 + hw; ey = y1 - hh * 0.35;
+                    cx2 = ex + spread * 1.15; cy2 = ey;
+                    break;
+            }
+            const startPt = evalCubicBezier(x0, y0, cx1, cy1, cx2, cy2, ex, ey, 0);
+            const endPt = evalCubicBezier(x0, y0, cx1, cy1, cx2, cy2, ex, ey, 1);
+            const midPt = evalCubicBezier(x0, y0, cx1, cy1, cx2, cy2, ex, ey, 0.5);
+            return { x0, y0, cx1, cy1, cx2, cy2, x1: ex, y1: ey, startPt, endPt, midPt };
         }
 
         function updateConnectionHighlights() {
@@ -4575,23 +5591,56 @@
                 }
 
                 let arrow = domArrows.get(connId);
-                const hasCustomWaypoints = Array.isArray(connData.waypoints) && connData.waypoints.length > 0 && connData.type !== 'straight';
+                let startArrow = domStartArrows.get(connId);
+                const needsEndArrow = connData.type === 'arrow' || connData.type === 'double-arrow';
+                const needsStartArrow = connData.type === 'double-arrow';
+                const clearUnusedArrows = () => {
+                    if (!needsEndArrow && arrow) { arrow.remove(); domArrows.delete(connId); }
+                    if (!needsStartArrow && startArrow) { startArrow.remove(); domStartArrows.delete(connId); }
+                };
+                const isSelfLoop = sourceId === targetId && !connData.sourceAnchor && !connData.targetAnchor;
+                const hasCustomWaypoints = !isSelfLoop && Array.isArray(connData.waypoints) && connData.waypoints.length > 0 && connData.type !== 'straight';
 
-                if (hasCustomWaypoints) {
+                if (isSelfLoop) {
+                    clearUnusedArrows();
+                    const loop = computeSelfLoopBezier(x1, y1, sBoxW, sBoxH, connData.loopSide || 'top-right');
+                    let sx = loop.x0, sy = loop.y0, ex = loop.x1, ey = loop.y1;
+                    if (needsStartArrow) {
+                        const sRes = applyConnectionArrowhead(connId, connLayer, startArrow, color, thickness, { x: loop.startPt.x, y: loop.startPt.y, dx: -loop.startPt.dx, dy: -loop.startPt.dy }, domStartArrows, 'start-arrow');
+                        sx -= sRes.tDirX * (sRes.size / 2);
+                        sy -= sRes.tDirY * (sRes.size / 2);
+                    }
+                    if (needsEndArrow) {
+                        const eRes = applyConnectionArrowhead(connId, connLayer, arrow, color, thickness, loop.endPt, domArrows, 'arrow');
+                        ex -= eRes.tDirX * (eRes.size / 2);
+                        ey -= eRes.tDirY * (eRes.size / 2);
+                    }
+                    const d = `M ${sx} ${sy} C ${loop.cx1} ${loop.cy1}, ${loop.cx2} ${loop.cy2}, ${ex} ${ey}`;
+                    path.setAttribute('d', d);
+                    hitbox.setAttribute('d', d);
+                    labelX = loop.midPt.x;
+                    labelY = loop.midPt.y - 8;
+                } else if (hasCustomWaypoints) {
+                    clearUnusedArrows();
                     const rawPts = reconstructCustomWaypoints(x1, y1, x2, y2, connData.waypoints);
                     if (connData.type === 'orthogonal' || connData.customRoute === 'orthogonal') {
                         const orthPts = snapPolylineOrthogonal(rawPts);
                         const trimmed = trimPolylineToBorders(orthPts, x1, y1, sBoxW, sBoxH, x2, y2, tBoxW, tBoxH);
                         const polyPts = trimmed.pts;
-                        if (connData.type === 'arrow') {
-                            const { size, tDirX, tDirY } = applyConnectionArrowhead(connId, connLayer, arrow, color, thickness, trimmed.endPt);
+                        if (needsStartArrow && polyPts.length >= 2) {
+                            const sRes = applyConnectionArrowhead(connId, connLayer, startArrow, color, thickness, { x: trimmed.startPt.x, y: trimmed.startPt.y, dx: -trimmed.startPt.dx, dy: -trimmed.startPt.dy }, domStartArrows, 'start-arrow');
+                            polyPts[0] = {
+                                x: polyPts[0].x - sRes.tDirX * (sRes.size / 2),
+                                y: polyPts[0].y - sRes.tDirY * (sRes.size / 2)
+                            };
+                        }
+                        if (needsEndArrow && polyPts.length >= 2) {
+                            const { size, tDirX, tDirY } = applyConnectionArrowhead(connId, connLayer, arrow, color, thickness, trimmed.endPt, domArrows, 'arrow');
                             const lastIdx = polyPts.length - 1;
                             polyPts[lastIdx] = {
                                 x: polyPts[lastIdx].x - tDirX * (size / 2),
                                 y: polyPts[lastIdx].y - tDirY * (size / 2)
                             };
-                        } else if (arrow) {
-                            arrow.remove(); domArrows.delete(connId);
                         }
                         const d = polyPts.map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
                         path.setAttribute('d', d);
@@ -4602,13 +5651,16 @@
                         const segs = buildCatmullRomSegments(rawPts);
                         const trimmed = trimMultiCubicToBorders(segs, x1, y1, sBoxW, sBoxH, x2, y2, tBoxW, tBoxH);
                         const outSegs = trimmed.segments;
-                        if (connData.type === 'arrow' && outSegs.length > 0) {
-                            const { size, tDirX, tDirY } = applyConnectionArrowhead(connId, connLayer, arrow, color, thickness, trimmed.endPt);
+                        if (needsStartArrow && outSegs.length > 0) {
+                            const sRes = applyConnectionArrowhead(connId, connLayer, startArrow, color, thickness, { x: trimmed.startPt.x, y: trimmed.startPt.y, dx: -trimmed.startPt.dx, dy: -trimmed.startPt.dy }, domStartArrows, 'start-arrow');
+                            outSegs[0].x0 = outSegs[0].x0 - sRes.tDirX * (sRes.size / 2);
+                            outSegs[0].y0 = outSegs[0].y0 - sRes.tDirY * (sRes.size / 2);
+                        }
+                        if (needsEndArrow && outSegs.length > 0) {
+                            const { size, tDirX, tDirY } = applyConnectionArrowhead(connId, connLayer, arrow, color, thickness, trimmed.endPt, domArrows, 'arrow');
                             const lastSeg = outSegs[outSegs.length - 1];
                             lastSeg.x1 = lastSeg.x1 - tDirX * (size / 2);
                             lastSeg.y1 = lastSeg.y1 - tDirY * (size / 2);
-                        } else if (arrow) {
-                            arrow.remove(); domArrows.delete(connId);
                         }
                         let d = '';
                         if (outSegs.length > 0) {
@@ -4626,7 +5678,7 @@
                         labelY = trimmed.midPt.y - 8;
                     }
                 } else if (connData.type === 'straight') {
-                    if (arrow) { arrow.remove(); domArrows.delete(connId); }
+                    clearUnusedArrows();
                     const pStart = clipLineToRectBorder(x1, y1, sBoxW, sBoxH, x2, y2);
                     const pEnd = clipLineToRectBorder(x2, y2, tBoxW, tBoxH, x1, y1);
                     const d = `M ${pStart.x} ${pStart.y} L ${pEnd.x} ${pEnd.y}`;
@@ -4635,21 +5687,29 @@
                     labelX = (pStart.x + pEnd.x) / 2;
                     labelY = (pStart.y + pEnd.y) / 2 - 8;
 
-                } else if (connData.type === 'arrow') {
+                } else if (needsEndArrow) {
+                    clearUnusedArrows();
                     const size = parseInt(thickness) * 3 + 6;
-                    const { tStart, tEnd, endPt } = findBezierBorderTs(x1, y1, cx1, cy1, cx2, cy2, x2, y2, sBoxW, sBoxH, tBoxW, tBoxH);
-                    const { tDirX, tDirY } = applyConnectionArrowhead(connId, connLayer, arrow, color, thickness, endPt);
+                    const { tStart, tEnd, startPt, endPt } = findBezierBorderTs(x1, y1, cx1, cy1, cx2, cy2, x2, y2, sBoxW, sBoxH, tBoxW, tBoxH);
+                    const { tDirX, tDirY } = applyConnectionArrowhead(connId, connLayer, arrow, color, thickness, endPt, domArrows, 'arrow');
 
                     const [q0x, q0y, q1x, q1y, q2x, q2y, q3x, q3y] = sliceCubicBezier(x1, y1, cx1, cy1, cx2, cy2, x2, y2, tStart, tEnd);
+                    let startX = q0x;
+                    let startY = q0y;
+                    if (needsStartArrow) {
+                        const sRes = applyConnectionArrowhead(connId, connLayer, startArrow, color, thickness, { x: startPt.x, y: startPt.y, dx: -startPt.dx, dy: -startPt.dy }, domStartArrows, 'start-arrow');
+                        startX = q0x - sRes.tDirX * (sRes.size / 2);
+                        startY = q0y - sRes.tDirY * (sRes.size / 2);
+                    }
                     const centerX = q3x - tDirX * (size / 2);
                     const centerY = q3y - tDirY * (size / 2);
 
-                    const d = `M ${q0x} ${q0y} C ${q1x} ${q1y}, ${q2x} ${q2y}, ${centerX} ${centerY}`;
+                    const d = `M ${startX} ${startY} C ${q1x} ${q1y}, ${q2x} ${q2y}, ${centerX} ${centerY}`;
                     path.setAttribute('d', d);
                     hitbox.setAttribute('d', d);
 
                 } else if (connData.type === 'orthogonal') {
-                    if (arrow) { arrow.remove(); domArrows.delete(connId); }
+                    clearUnusedArrows();
                     const canHoriz = Math.abs(x2 - x1) >= (sBoxW + tBoxW) / 2 + 4;
                     const canVert = Math.abs(y2 - y1) >= (sBoxH + tBoxH) / 2 + 4;
                     let d;
@@ -4672,7 +5732,7 @@
                     hitbox.setAttribute('d', d);
 
                 } else {
-                    if (arrow) { arrow.remove(); domArrows.delete(connId); }
+                    clearUnusedArrows();
                     const { tStart, tEnd } = findBezierBorderTs(x1, y1, cx1, cy1, cx2, cy2, x2, y2, sBoxW, sBoxH, tBoxW, tBoxH);
                     const [q0x, q0y, q1x, q1y, q2x, q2y, q3x, q3y] = sliceCubicBezier(x1, y1, cx1, cy1, cx2, cy2, x2, y2, tStart, tEnd);
                     const d = `M ${q0x} ${q0y} C ${q1x} ${q1y}, ${q2x} ${q2y}, ${q3x} ${q3y}`;
