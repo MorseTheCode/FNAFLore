@@ -1,0 +1,211 @@
+﻿Package,Function,Top-level expressions,Call sites,Distinct Kismet calls,Scope,Related JavaScript to review
+Act1,ExecuteUbergraph_Act1,384,126,"ChangeLit, Delay, UnlightGraveTorches, PrintString, UnlightTorch, Play, SetActorHiddenInGame, Greater_FloatFloat, GetGameInstanceSubsystem, SaveArcade, GetArcadeState, SetArcadeState, Conv_BoolToString, Concat_StrStr, LongRoomEnemySpawn, LargeRoomTrigger, Array_Length, Less_IntInt, Array_Get, K2_GetActorLocation, BreakVector, MakeVector, K2_SetActorLocation, ActivateSFX, Add_IntInt, Activate, Deactivate, SetIntensity, Stop, LightTorch, StartAmbientSound, BooleanAND, BatRoomTrigger, BridgeRoomTrigger, GetPlayerPawn, IsOverlappingActor, LongRoomTrigger, LightTrigger, K2_GetRootComponent, SetCollisionEnabled, SetPaused, Room01Trigger, StoneDoorOpen, PuzzleSolveSFX, PlayBridge, SetActorEnableCollision, GraveyardTrigger, GetPlayerController, ClearAudioListenerOverride",Class-level comparison,"update L652, openDoorByName L586, sampleTrack L635, updateEnding L1175"
+Act1,ReceiveEndPlay,4,1,ExecuteUbergraph_Act1,Browser divergence,"update L652, openDoorByName L586, sampleTrack L635, updateEnding L1175"
+Act1,PuzzleSolveSFX,3,1,ExecuteUbergraph_Act1,Class-level comparison,"update L652, openDoorByName L586, sampleTrack L635, updateEnding L1175"
+Act1,LongRoomEnemySpawn,3,1,ExecuteUbergraph_Act1,Class-level comparison,"update L652, openDoorByName L586, sampleTrack L635, updateEnding L1175"
+Act1,GraveyardTrigger,3,1,ExecuteUbergraph_Act1,Class-level comparison,"update L652, openDoorByName L586, sampleTrack L635, updateEnding L1175"
+Act1,OnGraveTrochLit_5,3,1,ExecuteUbergraph_Act1,Class-level comparison,"update L652, openDoorByName L586, sampleTrack L635, updateEnding L1175"
+Act1,OnGraveTrochLit_4,3,1,ExecuteUbergraph_Act1,Class-level comparison,"update L652, openDoorByName L586, sampleTrack L635, updateEnding L1175"
+Act1,OnGraveTorchLit_3,3,1,ExecuteUbergraph_Act1,Class-level comparison,"update L652, openDoorByName L586, sampleTrack L635, updateEnding L1175"
+Act1,OnGraveTorchLit_2,3,1,ExecuteUbergraph_Act1,Class-level comparison,"update L652, openDoorByName L586, sampleTrack L635, updateEnding L1175"
+Act1,OnGraveTorchLit_1,3,1,ExecuteUbergraph_Act1,Class-level comparison,"update L652, openDoorByName L586, sampleTrack L635, updateEnding L1175"
+Act1,UnlightGraveTorches,3,1,ExecuteUbergraph_Act1,Class-level comparison,"update L652, openDoorByName L586, sampleTrack L635, updateEnding L1175"
+Act1,LongRoomTrigger,3,1,ExecuteUbergraph_Act1,Class-level comparison,"update L652, openDoorByName L586, sampleTrack L635, updateEnding L1175"
+Act1,LargeRoomTrigger,3,1,ExecuteUbergraph_Act1,Class-level comparison,"update L652, openDoorByName L586, sampleTrack L635, updateEnding L1175"
+Act1,BatRoomTrigger,3,1,ExecuteUbergraph_Act1,Class-level comparison,"update L652, openDoorByName L586, sampleTrack L635, updateEnding L1175"
+Act1,BridgeRoomTrigger,3,1,ExecuteUbergraph_Act1,Class-level comparison,"update L652, openDoorByName L586, sampleTrack L635, updateEnding L1175"
+Act1,Room01Trigger,3,1,ExecuteUbergraph_Act1,Class-level comparison,"update L652, openDoorByName L586, sampleTrack L635, updateEnding L1175"
+Act1,ReceiveTick,4,1,ExecuteUbergraph_Act1,Class-level comparison,"update L652, openDoorByName L586, sampleTrack L635, updateEnding L1175"
+Act1,ReceiveBeginPlay,3,1,ExecuteUbergraph_Act1,Class-level comparison,"update L652, openDoorByName L586, sampleTrack L635, updateEnding L1175"
+Act1,Timeline_0__UpdateFunc,3,1,ExecuteUbergraph_Act1,Class-level comparison,"update L652, openDoorByName L586, sampleTrack L635, updateEnding L1175"
+Act1,Timeline_0__FinishedFunc,3,1,ExecuteUbergraph_Act1,Class-level comparison,"update L652, openDoorByName L586, sampleTrack L635, updateEnding L1175"
+Blueprints/WallTorchBP,ExecuteUbergraph_WallTorchBP,25,11,"Play, Multiply_FloatFloat, SetIntensity, Stop, ChangeLit, RandomFloatInRange, Delay, SetSprite",Class-level comparison,"renderLightmap L1440, render L1613"
+Blueprints/WallTorchBP,ChangeLit,4,1,ExecuteUbergraph_WallTorchBP,Class-level comparison,"renderLightmap L1440, render L1613"
+Blueprints/WallTorchBP,ReceiveBeginPlay,3,1,ExecuteUbergraph_WallTorchBP,Class-level comparison,"renderLightmap L1440, render L1613"
+Blueprints/WallTorchBP,Timeline_0__UpdateFunc,3,1,ExecuteUbergraph_WallTorchBP,Class-level comparison,"renderLightmap L1440, render L1613"
+Blueprints/WallTorchBP,Timeline_0__FinishedFunc,3,1,ExecuteUbergraph_WallTorchBP,Class-level comparison,"renderLightmap L1440, render L1613"
+Blueprints/TreeBP,ExecuteUbergraph_TreeBP,15,10,"GetPlayerPawn, IsOverlappingActor, K2_GetComponentLocation, BreakVector, MakeVector, K2_SetWorldLocation",Class-level comparison,depthAnchor L1374
+Blueprints/TreeBP,ReceiveTick,4,1,ExecuteUbergraph_TreeBP,Class-level comparison,depthAnchor L1374
+Blueprints/TorchBP,TorchLit__DelegateSignature,2,0,,Delegate declaration,
+Blueprints/TorchBP,ExecuteUbergraph_TorchBP,96,53,"GetFlipbookLengthInFrames, RandomIntegerInRange, SetPlaybackPositionInFrames, GetPlayerPawn, LightTorch, UnlightTorch, GetBuildPlatform, EqualEqual_ByteByte, PlaySound2D, GetPlayerController, K2_ClientPlayForceFeedback, SetVisibility, Play, PostAssociatedAkEvent, TorchLit__DelegateSignature, GetGameInstance, GetHapticFeedbackIntensityMultiplier, NotEqual_FloatFloat, IsOnLoadingScreen, Not_PreBool, BooleanAND, PostAkEvent, Stop, SetIntensity, Multiply_FloatFloat, EqualEqual_ObjectObject, BooleanOR, K2_GetActorLocation, BreakVector, Greater_FloatFloat, Add_FloatFloat, MakeVector, K2_SetRelativeLocation",Class-level comparison,"update L652, renderLightmap L1440, render L1613"
+Blueprints/TorchBP,ReceiveTick,4,1,ExecuteUbergraph_TorchBP,Class-level comparison,"update L652, renderLightmap L1440, render L1613"
+Blueprints/TorchBP,BndEvt__TorchBaseSprite_K2Node_ComponentBoundEvent_1_ComponentBeginOverlapSignature__DelegateSignature,9,1,ExecuteUbergraph_TorchBP,Class-level comparison,"update L652, renderLightmap L1440, render L1613"
+Blueprints/TorchBP,UnlightTorch,3,1,ExecuteUbergraph_TorchBP,Class-level comparison,"update L652, renderLightmap L1440, render L1613"
+Blueprints/TorchBP,LightTorch,3,1,ExecuteUbergraph_TorchBP,Class-level comparison,"update L652, renderLightmap L1440, render L1613"
+Blueprints/TorchBP,ReceiveBeginPlay,3,1,ExecuteUbergraph_TorchBP,Class-level comparison,"update L652, renderLightmap L1440, render L1613"
+Blueprints/TorchBP,Timeline_0__UpdateFunc,3,1,ExecuteUbergraph_TorchBP,Class-level comparison,"update L652, renderLightmap L1440, render L1613"
+Blueprints/TorchBP,Timeline_0__FinishedFunc,3,1,ExecuteUbergraph_TorchBP,Class-level comparison,"update L652, renderLightmap L1440, render L1613"
+Blueprints/System/GameModes/PrincessQuestGM,ExecuteUbergraph_PrincessQuestGM,9,3,"ReceiveBeginPlay, GetGameInstance, EndLoadingScreen",Browser divergence,"loadAssets L209, startGame L571"
+Blueprints/System/GameModes/PrincessQuestGM,ReceiveBeginPlay,3,1,ExecuteUbergraph_PrincessQuestGM,Browser divergence,"loadAssets L209, startGame L571"
+Blueprints/StepsBP,ExecuteUbergraph_StepsBP,40,28,"GetPlayerPawn, K2_GetRootComponent, EqualEqual_ObjectObject, StartSteps, PrintString, EndSteps, K2_GetActorLocation, BreakVector, K2_GetComponentLocation, Subtract_FloatFloat, Conv_FloatToString, GetFloatValue, MakeVector, SetActorScale3D",Class-level comparison,stepScale L1578
+Blueprints/StepsBP,ReceiveTick,4,1,ExecuteUbergraph_StepsBP,Class-level comparison,stepScale L1578
+Blueprints/StepsBP,EndSteps,3,1,ExecuteUbergraph_StepsBP,Class-level comparison,stepScale L1578
+Blueprints/StepsBP,BndEvt__Box_K2Node_ComponentBoundEvent_1_ComponentEndOverlapSignature__DelegateSignature,7,1,ExecuteUbergraph_StepsBP,Class-level comparison,stepScale L1578
+Blueprints/StepsBP,StartSteps,3,1,ExecuteUbergraph_StepsBP,Class-level comparison,stepScale L1578
+Blueprints/StepsBP,BndEvt__Box_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature,9,1,ExecuteUbergraph_StepsBP,Class-level comparison,stepScale L1578
+Blueprints/StairsBP,ExecuteUbergraph_StairsBP,56,24,"PrintString, GetPlayerPawn, EqualEqual_ObjectObject, K2_GetComponentLocation, UseStairs, K2_GetRootComponent, EqualEqual_IntInt",Class-level comparison,updateStairs L1127
+Blueprints/StairsBP,BndEvt__Stairs02_Outer_K2Node_ComponentBoundEvent_14_ComponentEndOverlapSignature__DelegateSignature,7,1,ExecuteUbergraph_StairsBP,Class-level comparison,updateStairs L1127
+Blueprints/StairsBP,BndEvt__Stairs01_Outer_K2Node_ComponentBoundEvent_13_ComponentEndOverlapSignature__DelegateSignature,7,1,ExecuteUbergraph_StairsBP,Class-level comparison,updateStairs L1127
+Blueprints/StairsBP,BndEvt__Stairs02_Inner_K2Node_ComponentBoundEvent_10_ComponentBeginOverlapSignature__DelegateSignature,9,1,ExecuteUbergraph_StairsBP,Class-level comparison,updateStairs L1127
+Blueprints/StairsBP,BndEvt__Box_K2Node_ComponentBoundEvent_1_ComponentBeginOverlapSignature__DelegateSignature,9,1,ExecuteUbergraph_StairsBP,Class-level comparison,updateStairs L1127
+Blueprints/PlayerPawn,LeavingRoom__DelegateSignature,2,0,,Delegate declaration,
+Blueprints/PlayerPawn,PickedUpGlitchItem__DelegateSignature,2,0,,Shared or unused path,
+Blueprints/PlayerPawn,ExecuteUbergraph_PlayerPawn,571,336,"SetCollisionEnabled, GetGameInstance, GetHapticFeedbackIntensityMultiplier, IsOnLoadingScreen, Not_PreBool, NotEqual_FloatFloat, BooleanAND, GetBuildPlatform, EqualEqual_ByteByte, PlaySound2D, GetPlayerController, K2_ClientPlayForceFeedback, SetVisibility, SetScalarParameterValue, GetCurrentLevelName, Concat_StrStr, GetCharacterArrayFromString, Array_LastIndex, Array_Get, Conv_StringToInt, Subtract_IntInt, Conv_IntToString, Conv_NameToString, PrintString, OpenLevel, Key_IsGamepadKey, SwordAttack, Delay, SetHiddenInGame, GetSocketLocation, K2_GetComponentLocation, VInterpTo, K2_SetWorldLocation, Multiply_FloatFloat, FInterpTo, SetIntensity, BreakVector, Add_FloatFloat, MakeVector, K2_GetActorLocation, K2_SetActorLocation, FinishUsingDoor, FInterpTo_Constant, GetInputAxisValue, ClampVectorSize, SetFlipbook, Multiply_VectorFloat, VSize, Greater_FloatFloat, Conv_VectorToRotator, BreakRotator, MakeRotator, K2_SetRelativeRotation, K2_AddWorldOffset, GreaterEqual_FloatFloat, PostAssociatedAkEvent, K2_SetRelativeLocation, GetFlipbook, EqualEqual_ObjectObject, BooleanOR, PlayFromStart, SetWorldScale3D, VInterpTo_Constant, Conv_BoolToFloat, UnpinCamera, GetPlayerCameraManager, StartCameraFade, StartGameGlitchEffect, Create, AddToViewport, Play, NotEqual_ObjectObject, EndBatAttack, Subtract_VectorVector, EqualEqual_IntInt, PlayerDeath, TakeDamage, TriggerGlitchEffect, SetLooping, LeavingRoom__DelegateSignature, Conv_BoolToString, Add_IntInt, PickupHeartContainer, BossKeyPickup, SmallKeyPickup, BunnyPlushPickup, PickedUpGlitchItem__DelegateSignature, BunnyMaskPickup, ApplyDamage, Clamp, PickupSingleHeart, PostEvent, LockedDoorMsg, StoneDoorMsg, Round, Conv_IntToBool, BossMessage, RandomFloatInRange",Class-level comparison,"update L652, drawPrincess L1585, damagePlayer L1152, glitchSettings L1224"
+Blueprints/PlayerPawn,UnpinCamera,3,1,ExecuteUbergraph_PlayerPawn,Browser divergence,"update L652, drawPrincess L1585, damagePlayer L1152, glitchSettings L1224"
+Blueprints/PlayerPawn,PinCamera,4,1,ExecuteUbergraph_PlayerPawn,Browser divergence,"update L652, drawPrincess L1585, damagePlayer L1152, glitchSettings L1224"
+Blueprints/PlayerPawn,UpdateShadow,5,1,ExecuteUbergraph_PlayerPawn,Shared or unused path,
+Blueprints/PlayerPawn,DoorGlitch,3,1,ExecuteUbergraph_PlayerPawn,Browser divergence,"update L652, drawPrincess L1585, damagePlayer L1152, glitchSettings L1224"
+Blueprints/PlayerPawn,StartGameGlitchEffect,3,1,ExecuteUbergraph_PlayerPawn,Class-level comparison,"glitchSettings L1224, postProcess L1237"
+Blueprints/PlayerPawn,TriggerGlitchEffect,3,1,ExecuteUbergraph_PlayerPawn,Class-level comparison,"glitchSettings L1224, postProcess L1237"
+Blueprints/PlayerPawn,PlayerTakeDamage,3,1,ExecuteUbergraph_PlayerPawn,Class-level comparison,"damagePlayer L1152, drawPrincess L1585"
+Blueprints/PlayerPawn,SwordAttack,3,1,ExecuteUbergraph_PlayerPawn,Shared or unused path,
+Blueprints/PlayerPawn,BossMessageTrigger,3,1,ExecuteUbergraph_PlayerPawn,Class-level comparison,"update L652, drawPrincess L1585, damagePlayer L1152, glitchSettings L1224"
+Blueprints/PlayerPawn,BatAttack,6,1,ExecuteUbergraph_PlayerPawn,Class-level comparison,"updateBat L1042, drawPrincess L1585"
+Blueprints/PlayerPawn,FailOpenStoneDoorMsg,3,1,ExecuteUbergraph_PlayerPawn,Class-level comparison,"update L652, drawDoor L1338"
+Blueprints/PlayerPawn,FinishUsingDoor,3,1,ExecuteUbergraph_PlayerPawn,Class-level comparison,"update L652, drawDoor L1338"
+Blueprints/PlayerPawn,UseDoor,4,1,ExecuteUbergraph_PlayerPawn,Class-level comparison,"update L652, drawDoor L1338"
+Blueprints/PlayerPawn,FailOpenLockedDoorMsg,3,1,ExecuteUbergraph_PlayerPawn,Class-level comparison,"update L652, drawDoor L1338"
+Blueprints/PlayerPawn,PickupHeart,3,1,ExecuteUbergraph_PlayerPawn,Class-level comparison,"update L652, drawPrincess L1585, damagePlayer L1152, glitchSettings L1224"
+Blueprints/PlayerPawn,BndEvt__AttackCollision_K2Node_ComponentBoundEvent_1_ComponentBeginOverlapSignature__DelegateSignature,9,1,ExecuteUbergraph_PlayerPawn,Class-level comparison,"update L652, drawPrincess L1585, damagePlayer L1152, glitchSettings L1224"
+Blueprints/PlayerPawn,GetItem,4,1,ExecuteUbergraph_PlayerPawn,Class-level comparison,"update L652, drawPrincess L1585, damagePlayer L1152, glitchSettings L1224"
+Blueprints/PlayerPawn,UseStairs,6,1,ExecuteUbergraph_PlayerPawn,Class-level comparison,"updateStairs L1127, renderLightmap L1440"
+Blueprints/PlayerPawn,PlayerDeath,3,1,ExecuteUbergraph_PlayerPawn,Class-level comparison,"damagePlayer L1152, drawPrincess L1585"
+Blueprints/PlayerPawn,ReceiveBeginPlay,3,1,ExecuteUbergraph_PlayerPawn,Class-level comparison,"update L652, drawPrincess L1585, damagePlayer L1152, glitchSettings L1224"
+Blueprints/PlayerPawn,ReceiveTick,4,1,ExecuteUbergraph_PlayerPawn,Class-level comparison,"update L652, drawPrincess L1585, damagePlayer L1152, glitchSettings L1224"
+Blueprints/PlayerPawn,InpActEvt_Interact_K2Node_InputActionEvent_0,4,1,ExecuteUbergraph_PlayerPawn,Class-level comparison,"update L652, drawPrincess L1585, damagePlayer L1152, glitchSettings L1224"
+Blueprints/PlayerPawn,InpActEvt_LeftMouseButton_K2Node_InputKeyEvent_0,4,1,ExecuteUbergraph_PlayerPawn,Class-level comparison,"update L652, drawPrincess L1585, damagePlayer L1152, glitchSettings L1224"
+Blueprints/PlayerPawn,BossGlitchTimeline__UpdateFunc,3,1,ExecuteUbergraph_PlayerPawn,Class-level comparison,"glitchSettings L1224, postProcess L1237"
+Blueprints/PlayerPawn,BossGlitchTimeline__FinishedFunc,3,1,ExecuteUbergraph_PlayerPawn,Class-level comparison,"glitchSettings L1224, postProcess L1237"
+Blueprints/PlayerPawn,Timeline_0__UpdateFunc,3,1,ExecuteUbergraph_PlayerPawn,Class-level comparison,"glitchSettings L1224, postProcess L1237"
+Blueprints/PlayerPawn,Timeline_0__FinishedFunc,3,1,ExecuteUbergraph_PlayerPawn,Class-level comparison,"glitchSettings L1224, postProcess L1237"
+Blueprints/PlayerPawn,Timeline_2__UpdateFunc,3,1,ExecuteUbergraph_PlayerPawn,Class-level comparison,"updateStairs L1127, renderLightmap L1440"
+Blueprints/PlayerPawn,Timeline_2__FinishedFunc,3,1,ExecuteUbergraph_PlayerPawn,Class-level comparison,"updateStairs L1127, renderLightmap L1440"
+Blueprints/PlayerPawn,LanternSwing__UpdateFunc,3,1,ExecuteUbergraph_PlayerPawn,Class-level comparison,"drawPrincess L1585, renderLightmap L1440"
+Blueprints/PlayerPawn,LanternSwing__FinishedFunc,3,1,ExecuteUbergraph_PlayerPawn,Class-level comparison,"drawPrincess L1585, renderLightmap L1440"
+Blueprints/PlayerPawn,Timeline_1__UpdateFunc,3,1,ExecuteUbergraph_PlayerPawn,Class-level comparison,"updateStairs L1127, renderLightmap L1440"
+Blueprints/PlayerPawn,Timeline_1__FinishedFunc,3,1,ExecuteUbergraph_PlayerPawn,Class-level comparison,"updateStairs L1127, renderLightmap L1440"
+Blueprints/PlayerPawn,DamagedBlink__UpdateFunc,3,1,ExecuteUbergraph_PlayerPawn,Class-level comparison,"damagePlayer L1152, drawPrincess L1585"
+Blueprints/PlayerPawn,DamagedBlink__FinishedFunc,3,1,ExecuteUbergraph_PlayerPawn,Class-level comparison,"damagePlayer L1152, drawPrincess L1585"
+Blueprints/PlayerPawn,SetFlipbook,118,49,"BreakVector, GreaterEqual_FloatFloat, SetFlipbook, Greater_FloatFloat, PrintString, LessEqual_FloatFloat, NotEqual_ByteByte",Class-level comparison,"playerAnimation L1567, drawAnim L1319"
+Blueprints/PlayerUI,ExecuteUbergraph_PlayerUI,192,111,"SetVisibility, Delay, Add_IntInt, Less_IntInt, Array_Get, Subtract_IntInt, LessEqual_IntInt, HealFull, SetOpacity, SetText, BlinkHearts, GetSpriteAtTime, Multiply_FloatFloat, Add_FloatFloat, GetTotalDuration, GreaterEqual_FloatFloat, RetriggerableDelay, IsValid, SetBrush, GetPlayerPawn, Array_Length, GiveMessage",Class-level comparison,"renderHUD L1833, showBanner L579, drawBossMessage L1209"
+Blueprints/PlayerUI,BunnyMaskPickup,3,1,ExecuteUbergraph_PlayerUI,Shared or unused path,
+Blueprints/PlayerUI,BunnyPlushPickup,3,1,ExecuteUbergraph_PlayerUI,Shared or unused path,
+Blueprints/PlayerUI,BossMessage,3,1,ExecuteUbergraph_PlayerUI,Class-level comparison,"renderHUD L1833, showBanner L579, drawBossMessage L1209"
+Blueprints/PlayerUI,Tick,5,1,ExecuteUbergraph_PlayerUI,Class-level comparison,"renderHUD L1833, showBanner L579, drawBossMessage L1209"
+Blueprints/PlayerUI,GiveMessage,3,1,ExecuteUbergraph_PlayerUI,Class-level comparison,"renderHUD L1833, showBanner L579, drawBossMessage L1209"
+Blueprints/PlayerUI,StoneDoorMsg,3,1,ExecuteUbergraph_PlayerUI,Class-level comparison,"renderHUD L1833, showBanner L579, drawBossMessage L1209"
+Blueprints/PlayerUI,OnInitialized,3,1,ExecuteUbergraph_PlayerUI,Class-level comparison,"renderHUD L1833, showBanner L579, drawBossMessage L1209"
+Blueprints/PlayerUI,LockedDoorMsg,3,1,ExecuteUbergraph_PlayerUI,Class-level comparison,"renderHUD L1833, showBanner L579, drawBossMessage L1209"
+Blueprints/PlayerUI,PickupSingleHeart,3,1,ExecuteUbergraph_PlayerUI,Class-level comparison,"renderHUD L1833, showBanner L579, drawBossMessage L1209"
+Blueprints/PlayerUI,BlinkHearts,5,1,ExecuteUbergraph_PlayerUI,Class-level comparison,"renderHUD L1833, showBanner L579, drawBossMessage L1209"
+Blueprints/PlayerUI,HealFull,3,1,ExecuteUbergraph_PlayerUI,Class-level comparison,"renderHUD L1833, showBanner L579, drawBossMessage L1209"
+Blueprints/PlayerUI,TakeDamage,3,1,ExecuteUbergraph_PlayerUI,Class-level comparison,"renderHUD L1833, showBanner L579, drawBossMessage L1209"
+Blueprints/PlayerUI,BossKeyPickup,3,1,ExecuteUbergraph_PlayerUI,Class-level comparison,"renderHUD L1833, showBanner L579, drawBossMessage L1209"
+Blueprints/PlayerUI,SmallKeyPickup,3,1,ExecuteUbergraph_PlayerUI,Class-level comparison,"renderHUD L1833, showBanner L579, drawBossMessage L1209"
+Blueprints/PlayerUI,PickupHeartContainer,3,1,ExecuteUbergraph_PlayerUI,Class-level comparison,"renderHUD L1833, showBanner L579, drawBossMessage L1209"
+Blueprints/PlayerUI,Construct,3,1,ExecuteUbergraph_PlayerUI,Class-level comparison,"renderHUD L1833, showBanner L579, drawBossMessage L1209"
+Blueprints/PlayerUI,HideAllMessages,2,0,,Class-level comparison,"renderHUD L1833, showBanner L579, drawBossMessage L1209"
+Blueprints/PlayerUI,Get_NumberOfKeysText,8,2,"GetPlayerPawn, Conv_IntToText",Class-level comparison,"renderHUD L1833, showBanner L579, drawBossMessage L1209"
+Blueprints/PlayerUI,Get_SmallKeyCounterBox_Visibility,14,2,"GetPlayerPawn, Greater_IntInt",Class-level comparison,"renderHUD L1833, showBanner L579, drawBossMessage L1209"
+Blueprints/PlayerUI,Get_BossKeyCounterBox_Visibility,13,1,GetPlayerPawn,Class-level comparison,"renderHUD L1833, showBanner L579, drawBossMessage L1209"
+Blueprints/PlayerUI,BossKeyAnim,10,0,,Class-level comparison,"renderHUD L1833, showBanner L579, drawBossMessage L1209"
+Blueprints/PlayerUI,BossKeyAnim_Counter,10,0,,Class-level comparison,"renderHUD L1833, showBanner L579, drawBossMessage L1209"
+Blueprints/PlayerUI,AnimateSprite,3,0,,Class-level comparison,"renderHUD L1833, showBanner L579, drawBossMessage L1209"
+Blueprints/PlayerUI,GetBrush_0,10,0,,Class-level comparison,"renderHUD L1833, showBanner L579, drawBossMessage L1209"
+Blueprints/PlayerUI,BunnyPlushAnim_Counter,10,0,,Shared or unused path,
+Blueprints/PlayerUI,BunnyPlushAnim,10,0,,Shared or unused path,
+Blueprints/PlayerUI,BunnyMaskAnim,10,0,,Shared or unused path,
+Blueprints/PlayerUI,BunnyMaskAnim_Counter,10,0,,Shared or unused path,
+Blueprints/PlayerUI,Get_BunnyPlushCounterBox_Visibility,15,3,"GetPlayerPawn, Not_PreBool, BooleanAND",Shared or unused path,
+Blueprints/PlayerUI,Get_BunnyMaskCounterBox_Visibility,15,3,"GetPlayerPawn, Not_PreBool, BooleanAND",Shared or unused path,
+Blueprints/EnemyChild_Spider,ExecuteUbergraph_EnemyChild_Spider,220,126,"SetMaterial, GetPlayerPawn, K2_GetActorLocation, Vector_Distance, LessEqual_FloatFloat, RandomBoolWithWeight, RandomFloatInRange, Delay, Charge, Move, Shoot, Greater_FloatFloat, EyeDart, ResetStartAiming, Less_FloatFloat, Aim, ResetStopAiming, StopAiming, ReceiveBeginPlay, BreakVector, MakeVector, ReceiveTick, K2_SetRelativeLocation, SetVisibility, K2_SetWorldLocation, SetFlipbook, GetVelocity, VSize, MapRangeClamped, SetPlayRate, StartAiming, GreaterEqual_FloatFloat, Subtract_FloatFloat, GetNewMoveLocation, GetController, GetAIController, AIMoveTo, IsValid, ReadyForActivation, Add_VectorVector, FindLookAtRotation, MakeTransform, BeginDeferredActorSpawnFromClass, FinishSpawningActor, SetVelocityInLocalSpace, PostEvent, RandomIntegerInRange, Conv_IntToFloat, Multiply_FloatFloat, FClamp, K2_GetComponentLocation, BreakRotator, MakeRotator, K2_SetWorldRotation",Shared or unused path,
+Blueprints/EnemyChild_Spider,ResetStartAiming,3,1,ExecuteUbergraph_EnemyChild_Spider,Shared or unused path,
+Blueprints/EnemyChild_Spider,ResetStopAiming,3,1,ExecuteUbergraph_EnemyChild_Spider,Shared or unused path,
+Blueprints/EnemyChild_Spider,BndEvt__CapsuleComponent_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature,9,1,ExecuteUbergraph_EnemyChild_Spider,Shared or unused path,
+Blueprints/EnemyChild_Spider,StopAiming,3,1,ExecuteUbergraph_EnemyChild_Spider,Shared or unused path,
+Blueprints/EnemyChild_Spider,StartAiming,3,1,ExecuteUbergraph_EnemyChild_Spider,Shared or unused path,
+Blueprints/EnemyChild_Spider,Aim,3,1,ExecuteUbergraph_EnemyChild_Spider,Shared or unused path,
+Blueprints/EnemyChild_Spider,EyeDart,3,1,ExecuteUbergraph_EnemyChild_Spider,Shared or unused path,
+Blueprints/EnemyChild_Spider,Charge,3,1,ExecuteUbergraph_EnemyChild_Spider,Shared or unused path,
+Blueprints/EnemyChild_Spider,Shoot,3,1,ExecuteUbergraph_EnemyChild_Spider,Shared or unused path,
+Blueprints/EnemyChild_Spider,Move,3,1,ExecuteUbergraph_EnemyChild_Spider,Shared or unused path,
+Blueprints/EnemyChild_Spider,ReceiveTick,4,1,ExecuteUbergraph_EnemyChild_Spider,Shared or unused path,
+Blueprints/EnemyChild_Spider,ReceiveBeginPlay,3,1,ExecuteUbergraph_EnemyChild_Spider,Shared or unused path,
+Blueprints/EnemyChild_Spider,OnRequestFailed_5AB5FC4549DC606D2FF1F9BAFF96D64F,3,1,ExecuteUbergraph_EnemyChild_Spider,Shared or unused path,
+Blueprints/EnemyChild_Spider,OnMoveFinished_5AB5FC4549DC606D2FF1F9BAFF96D64F,5,1,ExecuteUbergraph_EnemyChild_Spider,Shared or unused path,
+Blueprints/EnemyChild_Spider,GetNewMoveLocation,41,18,"GetPlayerPawn, K2_GetActorLocation, Vector_Distance, Less_FloatFloat, LessEqual_IntInt, Not_PreBool, BooleanAND, K2_GetRandomPointInNavigableRadius, LessEqual_FloatFloat, Add_IntInt",Shared or unused path,
+Blueprints/SpiderProjectile,ExecuteUbergraph_SpiderProjectile,24,9,"K2_DestroyActor, Delay, GetPlayerPawn, EqualEqual_ObjectObject, PlayerTakeDamage, PostEvent",Shared or unused path,
+Blueprints/SpiderProjectile,BndEvt__Capsule_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature,9,1,ExecuteUbergraph_SpiderProjectile,Shared or unused path,
+Blueprints/SpiderProjectile,ReceiveBeginPlay,3,1,ExecuteUbergraph_SpiderProjectile,Shared or unused path,
+Blueprints/GraveBP,GraveTorchLit__DelegateSignature,2,0,,Delegate declaration,
+Blueprints/GraveBP,ExecuteUbergraph_GraveBP,23,7,"GraveTorchLit__DelegateSignature, SetHiddenInGame, GetPlayerPawn, EqualEqual_ObjectObject, BooleanAND, Conv_IntToString, PrintString",Class-level comparison,update L652
+Blueprints/GraveBP,TorchLitEvent,3,1,ExecuteUbergraph_GraveBP,Class-level comparison,update L652
+Blueprints/GraveBP,BndEvt__Box_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature,9,1,ExecuteUbergraph_GraveBP,Class-level comparison,update L652
+Blueprints/GraveBP,ReceiveBeginPlay,3,1,ExecuteUbergraph_GraveBP,Class-level comparison,update L652
+Blueprints/FenceBP,ExecuteUbergraph_FenceBP,41,13,"RaiseFence, SetCollisionEnabled, SetLooping, SetPlayRate, SetPlaybackPositionInFrames, GetPlayerPawn, EqualEqual_ObjectObject, ReverseFromEnd",Class-level comparison,"update L652, render L1613"
+Blueprints/FenceBP,LowerFence,3,1,ExecuteUbergraph_FenceBP,Class-level comparison,"update L652, render L1613"
+Blueprints/FenceBP,BndEvt__FenceTrigger_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature,9,1,ExecuteUbergraph_FenceBP,Class-level comparison,"update L652, render L1613"
+Blueprints/FenceBP,RaiseFence,3,1,ExecuteUbergraph_FenceBP,Class-level comparison,"update L652, render L1613"
+Blueprints/FenceBP,ReceiveBeginPlay,3,1,ExecuteUbergraph_FenceBP,Class-level comparison,"update L652, render L1613"
+Blueprints/EnemyParent,ExecuteUbergraph_EnemyParent,387,194,"LessEqual_FloatFloat, EnemyDeathEvent, Delay, Not_PreBool, BooleanAND, EndBatAttack, SetVisibility, Add_IntInt, Less_IntInt, DestroyEnemy, GetPlayerPawn, EqualEqual_ObjectObject, RandomBoolWithWeight, K2_GetActorLocation, BreakVector, MakeVector, MakeTransform, BeginDeferredActorSpawnFromClass, SetObjectPropertyByName, FinishSpawningActor, K2_DestroyActor, Subtract_FloatFloat, DamageBlink, K2_GetComponentLocation, PostEventAtLocation, PlayFromStart, NotEqual_ByteByte, Vector_Distance, EqualEqual_VectorVector, GetAllActorsOfClass, Array_Get, K2_GetRandomLocationInNavigableRadius, GetController, SimpleMoveToLocation, SetFlipbook, GetFloatValue, Greater_FloatFloat, StopMovement, GetPlaybackPositionInFrames, GetFlipbookLengthInFrames, Subtract_IntInt, GreaterEqual_IntInt, EqualEqual_IntInt, IsOverlappingComponent, PlayerTakeDamage, PostEvent, FindLookAtRotation, BreakRotator, FMod, EqualEqual_ByteByte, K2_SetTimerDelegate, Play, BatAttack, BatAttackPlayer, K2_SetActorLocation, Multiply_FloatFloat, GetForwardVector, Multiply_VectorFloat, Add_VectorVector, SpawnEmitterAttached, SetPlayRate, SetLooping, WeightedMovingAverage_Float, Abs",Class-level comparison,"updateEnemies L1111, moveEnemy L1027, updateEnemyAudio L252"
+Blueprints/EnemyParent,ReceiveBeginPlay,3,1,ExecuteUbergraph_EnemyParent,Class-level comparison,"updateEnemies L1111, moveEnemy L1027, updateEnemyAudio L252"
+Blueprints/EnemyParent,ReceiveTick,4,1,ExecuteUbergraph_EnemyParent,Class-level comparison,"updateEnemies L1111, moveEnemy L1027, updateEnemyAudio L252"
+Blueprints/EnemyParent,ReceiveAnyDamage,7,1,ExecuteUbergraph_EnemyParent,Class-level comparison,"updateEnemies L1111, moveEnemy L1027, updateEnemyAudio L252"
+Blueprints/EnemyParent,EnemyDeathEvent,3,1,ExecuteUbergraph_EnemyParent,Shared or unused path,
+Blueprints/EnemyParent,DamageBlink,3,1,ExecuteUbergraph_EnemyParent,Class-level comparison,"updateEnemies L1111, moveEnemy L1027, updateEnemyAudio L252"
+Blueprints/EnemyParent,EndBatAttack,4,1,ExecuteUbergraph_EnemyParent,Class-level comparison,"updateEnemies L1111, moveEnemy L1027, updateEnemyAudio L252"
+Blueprints/EnemyParent,Bat Attack Cooldown Complete,3,1,ExecuteUbergraph_EnemyParent,Class-level comparison,"updateEnemies L1111, moveEnemy L1027, updateEnemyAudio L252"
+Blueprints/EnemyParent,BatAttackPlayer,3,1,ExecuteUbergraph_EnemyParent,Class-level comparison,"updateEnemies L1111, moveEnemy L1027, updateEnemyAudio L252"
+Blueprints/EnemyParent,DestroyEnemy,3,1,ExecuteUbergraph_EnemyParent,Shared or unused path,
+Blueprints/EnemyParent,KnockbackTimeline__UpdateFunc,3,1,ExecuteUbergraph_EnemyParent,Shared or unused path,
+Blueprints/EnemyParent,KnockbackTimeline__FinishedFunc,3,1,ExecuteUbergraph_EnemyParent,Shared or unused path,
+Blueprints/HeartDropBP,ExecuteUbergraph_HeartDropBP,43,29,"K2_SetTimerDelegate, Add_FloatFloat, Multiply_FloatFloat, Sin, Abs, MakeVector, K2_SetRelativeLocation, SetIntensity, SetOuterConeAngle, GetPlayerPawn, EqualEqual_ObjectObject, BooleanOR, PickupHeart, DestroySelf, K2_DestroyActor",Shared or unused path,
+Blueprints/HeartDropBP,DestroySelf,3,1,ExecuteUbergraph_HeartDropBP,Shared or unused path,
+Blueprints/HeartDropBP,BndEvt__CollisionCapsule_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature,9,1,ExecuteUbergraph_HeartDropBP,Shared or unused path,
+Blueprints/HeartDropBP,ReceiveTick,4,1,ExecuteUbergraph_HeartDropBP,Shared or unused path,
+Blueprints/HeartDropBP,ReceiveBeginPlay,3,1,ExecuteUbergraph_HeartDropBP,Shared or unused path,
+Blueprints/EnemyChild_Bat,ExecuteUbergraph_EnemyChild_Bat,48,17,"BatAttackPlayer, Deactivate, Activate, K2_SetActorLocation, ReceiveTick, Not_PreBool, EqualEqual_ObjectObject, BooleanAND",Class-level comparison,"updateBat L1042, endBite L998"
+Blueprints/EnemyChild_Bat,BndEvt__CapsuleComponent_K2Node_ComponentBoundEvent_8_ComponentEndOverlapSignature__DelegateSignature,7,1,ExecuteUbergraph_EnemyChild_Bat,Class-level comparison,"updateBat L1042, endBite L998"
+Blueprints/EnemyChild_Bat,BndEvt__CharacterFB_K2Node_ComponentBoundEvent_7_ComponentEndOverlapSignature__DelegateSignature,7,1,ExecuteUbergraph_EnemyChild_Bat,Class-level comparison,"updateBat L1042, endBite L998"
+Blueprints/EnemyChild_Bat,BndEvt__CapsuleComponent_K2Node_ComponentBoundEvent_1_ComponentBeginOverlapSignature__DelegateSignature,9,1,ExecuteUbergraph_EnemyChild_Bat,Class-level comparison,"updateBat L1042, endBite L998"
+Blueprints/EnemyChild_Bat,BndEvt__CharacterFB_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature,9,1,ExecuteUbergraph_EnemyChild_Bat,Class-level comparison,"updateBat L1042, endBite L998"
+Blueprints/EnemyChild_Bat,ReceiveTick,4,1,ExecuteUbergraph_EnemyChild_Bat,Class-level comparison,"updateBat L1042, endBite L998"
+Blueprints/EnemyChild_Bat,ResetLocation,3,1,ExecuteUbergraph_EnemyChild_Bat,Class-level comparison,"updateBat L1042, endBite L998"
+Blueprints/EnemyChild_Bat,UserConstructionScript,4,1,UserConstructionScript,Class-level comparison,"updateBat L1042, endBite L998"
+Blueprints/EnemyChild_Basic,ExecuteUbergraph_EnemyChild_Basic,49,25,"ActivateSFX, Activate, RandomFloatInRange, Delay, GetPlayerPawn, IsOverlappingComponent, Not_PreBool, BooleanAND, BasicAttack, ReceiveTick, K2_GetActorLocation, BreakVector, Subtract_FloatFloat, Greater_FloatFloat, MakeVector, K2_SetRelativeLocation, ReceiveBeginPlay",Class-level comparison,"updateWalker L1078, updateEnemyAudio L252"
+Blueprints/EnemyChild_Basic,ReceiveActorBeginOverlap,4,1,ExecuteUbergraph_EnemyChild_Basic,Class-level comparison,"updateWalker L1078, updateEnemyAudio L252"
+Blueprints/EnemyChild_Basic,ReceiveBeginPlay,3,1,ExecuteUbergraph_EnemyChild_Basic,Class-level comparison,"updateWalker L1078, updateEnemyAudio L252"
+Blueprints/EnemyChild_Basic,ReceiveTick,4,1,ExecuteUbergraph_EnemyChild_Basic,Class-level comparison,"updateWalker L1078, updateEnemyAudio L252"
+Blueprints/EnemyChild_Basic,BasicAttack,3,1,ExecuteUbergraph_EnemyChild_Basic,Class-level comparison,"updateWalker L1078, updateEnemyAudio L252"
+Blueprints/EnemyChild_Basic,ActivateSFX,3,1,ExecuteUbergraph_EnemyChild_Basic,Class-level comparison,"updateWalker L1078, updateEnemyAudio L252"
+Blueprints/DoorBP,ExecuteUbergraph_DoorBP,211,85,"CloseDoor, SetCollisionEnabled, K2_GetComponentLocation, AttemptOpen, Delay, GetPlayerPawn, FailOpenStoneDoorMsg, PostEvent, EqualEqual_ByteByte, BooleanAND, OpenDoor, CurtainOpen, Greater_IntInt, Subtract_IntInt, FailOpenLockedDoorMsg, UseDoor, BooleanOR, SetFlipbook, PrintString, PlayDoorAnim, EqualEqual_ObjectObject, PlayFromStart, SetLooping",Class-level comparison,"update L652, drawDoor L1338, atDoor L452"
+Blueprints/DoorBP,CurtainOpen,3,1,ExecuteUbergraph_DoorBP,Shared or unused path,
+Blueprints/DoorBP,StoneDoorOpen,3,1,ExecuteUbergraph_DoorBP,Class-level comparison,"update L652, drawDoor L1338, atDoor L452"
+Blueprints/DoorBP,PlayDoorAnim,4,1,ExecuteUbergraph_DoorBP,Class-level comparison,"update L652, drawDoor L1338, atDoor L452"
+Blueprints/DoorBP,BndEvt__Box04_K2Node_ComponentBoundEvent_4_ComponentBeginOverlapSignature__DelegateSignature,9,1,ExecuteUbergraph_DoorBP,Class-level comparison,"update L652, drawDoor L1338, atDoor L452"
+Blueprints/DoorBP,BndEvt__Box03_K2Node_ComponentBoundEvent_2_ComponentBeginOverlapSignature__DelegateSignature,9,1,ExecuteUbergraph_DoorBP,Class-level comparison,"update L652, drawDoor L1338, atDoor L452"
+Blueprints/DoorBP,BndEvt__Box02_K2Node_ComponentBoundEvent_5_ComponentBeginOverlapSignature__DelegateSignature,9,1,ExecuteUbergraph_DoorBP,Class-level comparison,"update L652, drawDoor L1338, atDoor L452"
+Blueprints/DoorBP,BndEvt__Box_K2Node_ComponentBoundEvent_2_ComponentBeginOverlapSignature__DelegateSignature,9,1,ExecuteUbergraph_DoorBP,Class-level comparison,"update L652, drawDoor L1338, atDoor L452"
+Blueprints/DoorBP,CloseDoor,3,1,ExecuteUbergraph_DoorBP,Class-level comparison,"update L652, drawDoor L1338, atDoor L452"
+Blueprints/DoorBP,OpenDoor,3,1,ExecuteUbergraph_DoorBP,Class-level comparison,"update L652, drawDoor L1338, atDoor L452"
+Blueprints/DoorBP,AttemptOpen,3,1,ExecuteUbergraph_DoorBP,Class-level comparison,"update L652, drawDoor L1338, atDoor L452"
+Blueprints/DoorBP,ReceiveBeginPlay,3,1,ExecuteUbergraph_DoorBP,Class-level comparison,"update L652, drawDoor L1338, atDoor L452"
+Blueprints/DoorBP,UserConstructionScript,70,16,"SetFlipbook, NotEqual_ByteByte, SetCollisionEnabled",Class-level comparison,"update L652, drawDoor L1338, atDoor L452"
+Blueprints/ChestBP,ExecuteUbergraph_ChestBP,48,18,"OpenChest, GetPlayerPawn, NotEqual_IntInt, SetVisibility, EqualEqual_ObjectObject, BooleanAND, PostEvent, GetItem, SetSprite",Class-level comparison,"canOpenChest L620, update L652"
+Blueprints/ChestBP,OpenChest,3,1,ExecuteUbergraph_ChestBP,Class-level comparison,"canOpenChest L620, update L652"
+Blueprints/ChestBP,BndEvt__Chest_64x64_Sprite_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature,9,1,ExecuteUbergraph_ChestBP,Class-level comparison,"canOpenChest L620, update L652"
+Blueprints/ChestBP,ReceiveBeginPlay,3,1,ExecuteUbergraph_ChestBP,Class-level comparison,"canOpenChest L620, update L652"
+Blueprints/CameraZoomTrigger_ThroneRoom,ExecuteUbergraph_CameraZoomTrigger_ThroneRoom,26,12,"K2_GetActorLocation, BreakVector, GetPlayerPawn, Greater_FloatFloat, Vector_Distance, GetFloatValue",Browser divergence,render L1613
+Blueprints/CameraZoomTrigger_ThroneRoom,ReceiveBeginPlay,3,1,ExecuteUbergraph_CameraZoomTrigger_ThroneRoom,Browser divergence,render L1613
+Blueprints/CameraZoomTrigger_ThroneRoom,BndEvt__Box_K2Node_ComponentBoundEvent_2_ComponentBeginOverlapSignature__DelegateSignature,9,1,ExecuteUbergraph_CameraZoomTrigger_ThroneRoom,Browser divergence,render L1613
+Blueprints/CameraZoomTrigger_ThroneRoom,BndEvt__Box_K2Node_ComponentBoundEvent_1_ComponentEndOverlapSignature__DelegateSignature,7,1,ExecuteUbergraph_CameraZoomTrigger_ThroneRoom,Browser divergence,render L1613
+Blueprints/CameraZoomTrigger_ThroneRoom,ReceiveTick,4,1,ExecuteUbergraph_CameraZoomTrigger_ThroneRoom,Browser divergence,render L1613
+Blueprints/BridgeBP,ExecuteUbergraph_BridgeBP,16,8,"PostEvent, SetPlaybackPositionInFrames, SetPlayRate, SetLooping, SetVisibility, PlayFromStart, ReverseFromEnd",Class-level comparison,"update L652, render L1613"
+Blueprints/BridgeBP,ReverseBridge,3,1,ExecuteUbergraph_BridgeBP,Class-level comparison,"update L652, render L1613"
+Blueprints/BridgeBP,PlayBridge,3,1,ExecuteUbergraph_BridgeBP,Class-level comparison,"update L652, render L1613"
+Blueprints/BridgeBP,ReceiveBeginPlay,3,1,ExecuteUbergraph_BridgeBP,Class-level comparison,"update L652, render L1613"
+Blueprints/BossBP,ExecuteUbergraph_BossBP,87,36,"KillTrigger, Array_Length, Less_IntInt, Array_Get, SetLooping, Add_IntInt, SetPlayRate, GetGameInstanceSubsystem, GetArcadeState, SetArcadeState, SaveArcade, GetGameInstance, Delay, ApplyDLSSQuality, Load Level, Quit To Title, GetPlayerPawn, BossMessageTrigger, SetHiddenInGame, UnlightTorch, GetPlaybackPositionInFrames, EqualEqual_IntInt",Class-level comparison,"updateEnding L1175, drawBoss L1187, drawGrabbingTentacles L1199"
+Blueprints/BossBP,ReceiveTick,4,1,ExecuteUbergraph_BossBP,Class-level comparison,"updateEnding L1175, drawBoss L1187, drawGrabbingTentacles L1199"
+Blueprints/BossBP,KillTrigger,3,1,ExecuteUbergraph_BossBP,Class-level comparison,"updateEnding L1175, drawBoss L1187, drawGrabbingTentacles L1199"
+Blueprints/BossBP,LightTrigger,3,1,ExecuteUbergraph_BossBP,Class-level comparison,"updateEnding L1175, drawBoss L1187, drawGrabbingTentacles L1199"
+Blueprints/BossBP,ReceiveBeginPlay,3,1,ExecuteUbergraph_BossBP,Class-level comparison,"updateEnding L1175, drawBoss L1187, drawGrabbingTentacles L1199"
