@@ -649,7 +649,8 @@ function startGame() {
   playLoop('bgm', true);
 }
 
-function showBanner(txt, dur = 3.2) {
+function showBanner(txt, dur = 3.2, item = null) {
+  state.bannerItem = item;
   state.bannerText = txt;
   state.bannerTimer = dur;
 }
@@ -898,17 +899,17 @@ function update(dt) {
         playOgg('item');
         if (ch.contents === 'ChestContents::NewEnumerator1') {
           p.keys++;
-          showBanner('A small key. This must open something...');
+          showBanner('A small key. This must open something...', 3.2, 'key');
         } else if (ch.contents === 'ChestContents::NewEnumerator2') {
           p.bossKey = true;
           p.keyTime = state.time;
-          showBanner('A strange key. I wonder what this opens?');
+          showBanner('A strange key. I wonder what this opens?', 3.2, 'bossKey');
         } else {
           p.maxHp++;
           p.hp = p.maxHp;
           // PlayerUI indexes HeartContainerText after increasing PlayerMaxHP.
           const lines = ['Oh, how nice!', 'What is this feeling...?', 'I feel... strange.'];
-          showBanner(lines[p.maxHp - 4]);
+          showBanner(lines[p.maxHp - 4], 3.2, 'heart');
         }
         interacted = true;
         break;
@@ -2488,15 +2489,26 @@ function render() {
   if (state.intro <= 3) renderHUD();
 
   if (state.bannerTimer > 0 && state.bannerText) {
-    ctx.fillStyle = 'rgba(2, 10, 6, 0.90)';
-    ctx.fillRect(50, canvas.height - 66, canvas.width - 100, 42);
-    ctx.strokeStyle = '#f5d142';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(50, canvas.height - 66, canvas.width - 100, 42);
-    ctx.fillStyle = '#f5d142';
-    ctx.font = '13px PxPlusIBMBIOS, monospace';
-    ctx.textAlign = 'center';
-    ctx.fillText(state.bannerText, canvas.width / 2, canvas.height - 40, canvas.width - 120);
+    // Dialogue, door messages and pickups share the PlayerUI item strip.
+    ctx.save();
+    ctx.scale(canvas.width/1920,canvas.height/1080);
+    ctx.fillStyle='#000';
+    ctx.fillRect(0,893,1920,75);
+    if(state.bannerItem==='bossKey') {
+      drawBossKey(420,803,128,256);
+    } else if(state.bannerItem) {
+      const key=state.bannerItem==='key', height=key?256:128;
+      ctx.drawImage(images[key?'KeySprite_128x256.png':'HeartFull_16x16.png'],420,931-height/2,128,height);
+    }
+    ctx.font='32px PxPlusIBMBIOS, monospace';
+    ctx.fillStyle='#fff';
+    ctx.textAlign='center';
+    ctx.textBaseline='middle';
+    ctx.translate(966,931);
+    // Use the key message's 20-unit character advance even on short lines.
+    ctx.scale(20/ctx.measureText('M').width,1);
+    ctx.fillText(state.bannerText,0,0);
+    ctx.restore();
   }
 
   if (state.fade > 0) {
@@ -2514,6 +2526,11 @@ function render() {
 
   if (state.screen === 'gameover' && p.deathTime >= 1.7) renderOverlay('Game Over', 'Press Enter to retry', '#ff3855');
   else if (state.screen === 'win') renderOverlay('Act 1 complete', `Press Enter: ${GAME_CONFIG.next_label}`, '#f5d142');
+}
+
+function drawBossKey(x,y,width,height) {
+  const frame = Math.floor((state.time-(state.player.keyTime ?? 0))*12)%8;
+  ctx.drawImage(images['BossKey_Spritesheet.png'],128*frame,0,128,256,x,y,width,height);
 }
 
 function renderHUD() {
@@ -2540,8 +2557,7 @@ function renderHUD() {
     ctx.fillText('x' + p.keys, keyX + 64, 170);
   }
   if (p.bossKey) {
-    const frame = Math.floor((state.time-(p.keyTime ?? 0))*12)%8;
-    ctx.drawImage(images['BossKey_Spritesheet.png'],128*frame,0,128,256,keyX,244,64,128);
+    drawBossKey(keyX,244,64,128);
   }
   ctx.restore();
 }
