@@ -90,6 +90,7 @@
       <div class="header-title">PRINCESS QUEST ACT 1</div>
       <div class="header-controls">
         <button id="btnSound">SOUND: ON</button>
+        <button id="btnEnemies">ENEMIES: ON</button>
         <button id="btnRestart">RESTART</button>
       </div>
     </div>
@@ -190,6 +191,7 @@ function loadAssets(cb) {
 
 // ---- Audio Engine (Real Wwise OGGs) ----
 let soundEnabled = true;
+let enemiesEnabled = true;
 // PrincessQuest mixer is -6 dB. Native SoundWaves bypass the Wwise bus.
 // Leave room for BossEntryCue (0.75 cue gain x 2 component gain).
 const mixDB = {bgm:-8, step:-13, attack:-9, sword:-13, hit:-9, enemy_die:-10};
@@ -221,6 +223,13 @@ function stopSceneAudio() {
 }
 
 function updateEnemyAudio(dt) {
+  if (!enemiesEnabled) {
+    for (const family of ['breath', 'walker']) {
+      const key = state[family];
+      if (key && !oggAudios[key].paused) oggAudios[key].pause();
+    }
+    return;
+  }
   for (const bat of [true,false]) {
     const range = bat ? 176.811 : 513.434;
     let nearest = range;
@@ -318,8 +327,21 @@ document.getElementById('btnSound').addEventListener('click', () => {
       }
     } else if (state.screen === 'playing') {
       playLoop('bgm', true);
-      if (state.enemies.some(e => e.mode === 'bite')) playLoop('bite',true);
+      if (enemiesEnabled && state.enemies.some(e => e.mode === 'bite')) playLoop('bite',true);
       if (inGraveyard(state.player)) playLoop('rain', true);
+    }
+  }
+});
+document.getElementById('btnEnemies').addEventListener('click', () => {
+  enemiesEnabled = !enemiesEnabled;
+  document.getElementById('btnEnemies').textContent = enemiesEnabled ? 'ENEMIES: ON' : 'ENEMIES: OFF';
+  if (!enemiesEnabled) {
+    releaseBats();
+    state.projectiles = [];
+    playLoop('bite', false);
+    for (const family of ['breath', 'walker']) {
+      const key = state[family];
+      if (key && !oggAudios[key].paused) oggAudios[key].pause();
     }
   }
 });
@@ -421,11 +443,11 @@ const STATIC_BLOCKERS = [
   ...LEVEL_DATA.colliders.filter(c => !((c[0] === 3727.2 && (c[1] === -212.8 || c[1] === 80.2)) ||
     (c[0] === 910.1 && c[1] === 65.1) ||
     (c[0] === 966.4 && c[1] === -43.6) || (c[0] === 1016.1 && c[1] === -45.9)) && !isOldTorchCollider(c)),
-  // Exact UE4 TorchBP.Box world bounds (RelativeLocation (-1.286, 9.73, 0), Yaw=90)
-  ...NON_GRAVE_TORCHES.map(t => [t.x - 14.5, t.y - 3.6, t.x + 12.0, t.y + 23.0]),
-  // GraveBP base + torch colliders
+  // Exact UE4 TorchBP.Box world bounds (RelativeLocation (-1.286, 9.73, 0), Yaw=90) for all floor & grave torches
+  ...LEVEL_DATA.torches.map(t => [t.x - 14.5, t.y - 3.6, t.x + 12.0, t.y + 23.0]),
+  // Exact UE4 GraveTileSet2_Sprite_2 KBoxElem (62x38 at RelativeLocation (0, -13, -2))
   ...LEVEL_DATA.torches.filter(t => t.graveIdx !== undefined)
-    .map(t => [t.x - 22, t.y - 18, t.x + 22, t.y + 19]),
+    .map(t => [t.x - 31.0, t.y - 32.0, t.x + 31.0, t.y + 6.0]),
   // Graveyard TreeBP_2 trunk capsule (world center ~ 5581.2, -2563.4)
   [5556, -2582, 5606, -2558],
 ];
@@ -1054,7 +1076,7 @@ function update(dt) {
     }
   }
 
-  if (!state.bossDefeated) updateEnemies(dt);
+  if (!state.bossDefeated && enemiesEnabled) updateEnemies(dt);
   if (state.screen === 'playing' && !state.bossDefeated) {
     playLoop('entry', Math.abs(p.x-2135)<516.989 && Math.abs(p.y+4230)<1278.116);
     updateEnemyAudio(dt);
@@ -2239,7 +2261,7 @@ function drawPrincess(p, targetCtx = ctx) {
   };
   if (!blink) drawAnim(key, p.animTime, p.x, p.y, 1.0, false, false, 1, targetCtx);
   if (lantern && p.dir !== 'u') drawLantern();
-  const bat = state.enemies.find(e => e.mode === 'bite');
+  const bat = enemiesEnabled ? state.enemies.find(e => e.mode === 'bite') : null;
   if (bat) drawAnim('bite_'+bat.face, bat.animTime, p.x+(frame[9] ?? 0), p.y+(frame[10] ?? -27), 1, false, false, 1, targetCtx);
 }
 
@@ -2434,11 +2456,13 @@ function render() {
 
   // Bat and walker flipbooks use AA_MainMat. Keep their highlights lit
   // by the room rather than applying the heart-drop emissive material.
-  for (const e of state.enemies) {
-    if (!e.active || e.mode === 'bite' || Math.abs(e.x-p.x)>450 || Math.abs(e.y-p.y)>380) continue;
-    const key = e.bat ? (e.mode === 'chase' ? 'bat_' : 'sleep_') + e.face
-                      : (e.mode === 'attack' ? 'eb_attack_' : 'eb_walk_') + e.dir;
-    queue(e.y, c => drawAnim(key, e.mode === 'idle' && !e.bat ? 0 : e.animTime, e.x, e.y-(e.bat ? 24 : 37), 1, false, false, 1, c));
+  if (enemiesEnabled) {
+    for (const e of state.enemies) {
+      if (!e.active || e.mode === 'bite' || Math.abs(e.x-p.x)>450 || Math.abs(e.y-p.y)>380) continue;
+      const key = e.bat ? (e.mode === 'chase' ? 'bat_' : 'sleep_') + e.face
+                        : (e.mode === 'attack' ? 'eb_attack_' : 'eb_walk_') + e.dir;
+      queue(e.y, c => drawAnim(key, e.mode === 'idle' && !e.bat ? 0 : e.animTime, e.x, e.y-(e.bat ? 24 : 37), 1, false, false, 1, c));
+    }
   }
   yQueue.sort((a,b) => a.sortY-b.sortY);
   for (const item of yQueue) item.fn(ctx);
