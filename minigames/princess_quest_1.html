@@ -76,36 +76,10 @@
     display: block;
     image-rendering: pixelated;
   }
-  .crt-scanlines {
-    pointer-events: none;
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(
-      rgba(18, 16, 16, 0) 50%,
-      rgba(0, 0, 0, 0.28) 50%
-    );
-    background-size: 100% 4px;
-    z-index: 10;
-  }
-  .crt-vignette {
-    pointer-events: none;
-    position: absolute;
-    inset: 0;
-    box-shadow: inset 0 0 70px rgba(0, 0, 0, 0.75);
-    z-index: 11;
-  }
-  .footer-hint {
-    display: flex;
-    justify-content: space-between;
-    font-size: 11px;
-    color: #2c8a52;
-    padding: 6px 4px 0 4px;
-  }
   @media (max-width: 640px), (max-height: 560px) {
-    .header-title, .footer-hint span:last-child { display: none; }
+    .header-title { display: none; }
     .header-bar { flex-wrap: wrap; gap: 6px; padding-inline: 0; }
     .header-bar a, .header-bar button { padding: 5px; font-size: 10px; }
-    .footer-hint { line-height: 1.5; }
   }
 </style>
 </head>
@@ -121,12 +95,6 @@
     </div>
     <div class="viewport">
       <canvas id="gameCanvas" width="800" height="600"></canvas>
-      <div class="crt-scanlines"></div>
-      <div class="crt-vignette"></div>
-    </div>
-    <div class="footer-hint">
-      <span>MOVE: WASD / ARROWS &nbsp;|&nbsp; INTERACT: SPACE / E / J / Z</span>
-      <span>PRINCESS QUEST</span>
     </div>
   </div>
 
@@ -201,6 +169,7 @@ Object.assign(TEXTURES_B64, {
 
 TEXTURES_B64['BossKey_Spritesheet.png'] = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAABAAAAAEACAYAAAAtJQQkAABJZklEQVR4nO29f4wc133g+XpmSDdFypmBZGVmhzpLBG2IWmVt8ZylJNsJOYouMgXCCXUK1lEERJAo3ELCAd4Im3+MO9ydcdgs5AQwRAQwrWNwMtfZCKItEKTlc0RSViyLiY+MAUW0tTRFR5ybCSUvZyXK0yGHU4eq6uquqq7qrt/1Xn0/H6HUv6prmvWp9+q97/vVsh6zFAAAAAAAAAA0m7G6fwAAAAAAAAAAlA8BAAAAAAAAAAABEAAAAAAAAAAAEAABAAAAAAAAAAABEAAAAAAAAAAAEAABAAAAAAAAAAABEAAAAAAAAAAAEAABAAAAAAAAAAABEAAAAAAAAAAAEAABAAAAAAAAADAVq7tBAggAAAAAAAAAAAhgou4f0DjCsadWzu+rlMcbD71eSfn30/5eKJa8/sPfby8FX3cm8x0f9PYPZkP6l03d/qFaWpr55/5SL/iXjVVt+icAYN6lkCiLPvH/KDX/s+R/bPee5PuC/v4P7nMfZ7ddVPPzHTU723bfuOankftv27wt268ELf2D8ZD+ZVOpf6iHbR+Lve+S/rNhNeQ+iX/ZWFXk/wwBMC8ONHJ8y/mfpav8Q7P8g/HgXzb4lw3+ZYP/cs+h7uBfNlbGz1JDD4CS2PrKJufx5G+cTftVK3wMj5OfPevfJzYSROXfaHL7B6PBv2zwLxv8ywb/ssG/bCr1Tw+ArHNMxm0R4lIcb0D+1bH+9okfRBw39PeX3lXqyj+n/ldBXeT1P4oNF5Q6v8V9tDc72/Bv0Gz/oDekf9nU7Z+t3nNQt3+oF/wXjVlXtVVv+qcHQA5SVfRzRH7ScuF8ET8HKqYw/974H5DpH4yE9C8b/MsG/7LBv2ysOsr/9ADIgd0lw9ctQ4/K/9tF/ByoGCp/ssG/bPAvG/zLBv+ywb/kXgCqPv8EADQir3y7+//rrxX2c6Biikj8tP6bCy3/siH9ywb/ssG/6Eog/oWztYbyP0MASly3NWHvgMAR7LEefsZXQ8ez4jO3o99SGeiEXneXi4CqSOdfhfz7vk3lX7b/RDn8StOKTcZD+pdNvf5Nniu9GZD+ZYN/2Vh15v8EAOqFrj+ywb9s8C8b/MtGG//bNseuRw8C/EMt4F82Vt3pnwBASSRo/U8l3zve1lc2OdGflHMPbJy9+0R4doDW/Evc9Gskk/+4NtoR0b+NSqkB/0l+JJjtf/bTr6v5f7qwcfZXb3D9r/0g8jhUACqH9C8b/JdzPk25r+G/PEy4BvAvG0uH8j8BgGZHfrbM3n3ijbjfMHv3idas+kSZfx9izn1F4362KKXemL37RNxvMOFG2USq9f+rN8T9BvzXA+lfNvgv6Xwakq/hXzb4l402/icYAxaioFuHJ/bkb4Ra6kNrPYbHfEQRbu0PvL7kO/SnX1ZT/y1Q2H9jddU3iCSCefVj53GjojdAJeT1Hxqz2VlS6l/d4T7/29eUunnHD/0fvzFCvxpjHtBm+x9xbPxXDOlfNrr7173qbPosBrr7h3LBv2wsvdL/BGOPIk5yhu8mPI+5Ij9e9/9R3Pf6Xerwba/2/tbcsZ2Bz4/uOOL/Pebd8uVG/gZcnY9f9hH/+oF/2eBfNviXDf7LR+fyLP5lY+lW/if8VxB2ECBqixJSZtBlVOU/7j1o1IQf+NcP/MsG/7LBv2zwX+E51hD8y8bSsfxPAEBz+eHJ/4bxBz/43wOVfzsYAM3wHxX9e/PU8L9FoEcb8C8b/MsG/7JbgPFfzTnW0b0N/mVj6Vr+n0gyBqHJ+NdZzESr2DEfqX/Phv7TAxufnlr3kaXAx2OhvzdqTAgUTF7/4esrPAboSt/39HRnKnw8/NcM/mWD/+rOtItelQD8ywb/1ZxlXcG/bCy9y//Cq/96d/tI0/p/fuG91uz0tf/Ve03rb3P8JyzUtm6YbeNfL/AvG/xXfJ41qwzgXzb4rw69An8u+JeNpXv5n2UADRzzYR8vPGnhxpkPr84vvuc8p/IvY8zPx2+3U/Ck93L19b91o4H41wL8ywb/ssG/7Eog/mWDf9lYJpT/6QGQcwWAMuX3lhL87FnL3pJ8J4l83yyQOt0wm0Sh/rvHw7854F82+K/hXGsE/mWD/xrOtUbgXzbG+J/48WcKr/zqjVXyTIwZ1nn0E95/03dm1NnPLTjPfUGAyJEh53/lR8nGfL/fixopZa1xHyc63R/QTveDoVz/R/r+I8e5rvTf/+nk8UT+lxeme88/PjvTfdb1r/CfC/zLBv+ywX9d6NGYgX+57m3wLxvLrPJ/y3pMxwBatQGAQA+AVjH6vePnnWTx/feWe899F4L/1/YErts3NfICOPqpV72ndyqlXhvrBgC2/euN7rsEABrt//AtJwP+l37iBgB27/GOSAAgB/iXDf7rOOf6VAjwX8c516cSiP86zrke7m3wLxvLtPI/QwAMGvNh9waY+uZM5N+05afkp0X9Lgi6wL9I8C8b/MsG/7LBfz3oU/nvQvlPJJaJ/sUGAOxWf28zQb4f+yLwXwhJ5fvGfqi5H9110X6cn3/f2UCWf6WU4x8KAf+ywb/sCgD+6wP/3P/rhvQvG8vU8r+8VQBa5Y35uPXYJrVmbc7jtYI9Gv/p//PGZg926fC6fIS7fQzj4jnnwrmn9/zdSf9YEj1upyZhmP/1sxfU/EvbHP8uweNDSvAvG/zLBv+ywb9s8C8by+zyv9geAAURkF80b/6Du6xDEfijP/e/e/NfF3Zg2RjpXymF/2LAv2zwLxv8ywb/ssG/bCzTy/8EAITJv//dm2njF+yfPh6FgX/Z4F8f6rin4V8fApNhVQT+ZYN/2VhNKP/LGwLQEPlzmx9RR8884zxfu1apy5cL/xnQUP+zd5/oP1efyPYjZYN/2eBfNviXDf5lg3/ZNMY/AYC0+OLMzuQL3TP48Y91x9KH49DhPhZWa+iYjzOnlwJjOqLWcbTl+z/vpBjGffzuF+0xIM7zzrvJvwfN8B/+ffPWj53Hjcq9JiD5+cO/QPAvuxUY/7J7geBfNviXjdWs8h8BgPSUVsiwIz+jJnTw5HvRH/974fed13T/Lhr8ywb/5vgpo1KAf9lrg+NfNviXDf5lYzWp/sccABnxL73Qi/5U0O1jmPyo11AO+JcN/o24OZd2s8a/7LkA8C8b/MsG/7JZ15D6Hz0A0jGyQPnmfwmJ9JbXsy+UfzlZqvwRMPlffvAvG/zLBv+ywb9s8C8b/MvGalr9jwBABqaenVLtdvf59W31/vu+QRgrSi3vuRgZMbJFhy8Cb8zHFUupNa3hYz6yyB9r0cmjaPAvG/zLBv9GzAVQ2jAA/MsG/7LBv2ymGlT/o3aYnETdSaPk+9/3R3v8z235JUV+AngTAIJM/5AZ/JtJUcMA8C8b/MsG/7LBv2ysJpb/CQBkiP7EcfZzC0O/678IKur2AQWDf9ngXzb4lw3+ZYN/2eBfNlMNq/8RANCUrPLDs0CCmeBfNvjPRGPmOcG/bPAvG/zLBv+yqco/cwAk6/jR6/7R8U/q8LHJ4PiPqCJoqOOIt8xDYWM+Qt8ftYwEpAT/ssG/bPAvG/zLBv+ywb9srGbX/6gu1rD0gye/6G4fR8/S+l8m+JcN/mX3CsC/7J4g+JcN/mWDf9msa2D9jwBAxRQp//LVD3rPqfybAf5lg3/ZwwDwLxv8ywb/ssG/bK5oVv8jAFAgm74zMzKCVKT8tePr3e/Q8q8F+JcN/mUHA/AvG/zLBv+ywb9sNhlY/yMAkJNrr233toXFjpr5q5n+KsTWYPeR1bHglmnMx6pSa1vrncfj555xxn14G1QL/mWDf9ngXzb4lw3+ZYN/2VxreP2PSQALxB4XcmGho2ae60eClpZCk0QUPOaDSr8+4F82+JcN/mWDf9ngXzb4l83HDaz/EQCokbmbkslnab9mgn/Z4F82+JcN/mWDf9ngXzZzGtT/6DQuWD7UB/5lg3/Z4F82+JcN/mWD/8oILcSnB3Oa1P/oAZCT8fHgrA43zLSdxzf/y1L0F1aGd/toW+/13jv4s0PKPtrynotDl6SA+sC/bPAvG/zLBv+ywb9s8G9MEKCUCYHHDa//0QOgBGLlpxjzYctXMfKHvQ/1g3/Z4F82+JcN/mWDf9ngXzZvGlT/IwBQsOQi5Hss/9uFob+BIEB94F9rQnOwFg/+ZYN/2UtA4l82+JcN/mXfB95sSP2PAECBnH79YiHyvegPmAX+tcCqa/wX/mWDf9ngXzb4lw3+ZXPawPofAYAk8aPutvzYRWcMh7e9eXpJjY9bznb6JxfdGRVWQtsI+WOrwW1NS6n2hLs53/f9/ahY1qq66m7WmLutqt721795pLALRSz4lw3+ZYN/2eBfNviXDf5l02p2/Y9JAJNfBpGtia//Q3yXj7SRnytWJ8cvvKKUtSb20+wHBvyLh/QvG/zLBv+ywb+5WAWUgfEvm1ZT63/0ACiRtPLXtNwZJKEZ4F82+JcN/mWDf9ngX/YScPiXzZwB9T8CAMlppZl4IYv8tWNt9cK5/viPqf0zQ//GsKUgju6g+3/B4F82+JcN/mWDf9ngXzb4l00j/RMAyEvKMR9hVsfstSTbzuORM3uVWu30tsmJdWrd/zXVn9PcGpQ/psb7W2t18A+0nP9ix5BAw/1jvVzwLxv8ywb/ssG/bPAvmxWzy//MAVAwaZd68PDv77F0+aITolm33xfp6V5kQ49F639t4F82+JcN/mWDf9ngX8ux25U1feFfS/AfAz0ACuwGUmTiL+PCn39pW1l/RwpG+4dizif+xYJ/2eBfNviXDf5l02pa+Y8AQEbiLoK65dP6Xw3415ZKgh74lw3+ZYN/Ywh1ni0G/MsG/7JZbkj9jyEABS4J4cjsntG5mwblX776gVo7vj6w/9iIEMzqiC7/9nqPMfJp/Rfof6zVOyCt/+WAf9ngXzb4lz0LPP7NouhyEP5l02pS+Z8eAOkYT9QVJKH8vHzmpn8ztPI/d2xn7r8B5vqHwsG/bPAvG/zLBv+ywb9sxptW/m9Zj9W6VKZ5WIOv/MsxpO32MTICtBot/W/O/WWiyv/xu19MNPZ/9x7/t8FU/2OtsVaWf8+2zdua5N9vqdh/Ef5NoLyJn/AvG/zLvg/gXzb4l43VrPI/AYC0DMZLghfBRHQEKO4iGHUB3PXf9aM8Hkkr/zYEAGT593UBSgYBgEznK/wO/kUGAHrv4F8I+DeJsgMAvXdI/0LAv2wa5p8AQDEXxEAkqBcNCi/NaK/x6OOyujr08ONXgt1MXp7/7tDK/2+9HOz2/+xqdDeVMPQAMNN/7jH/BADygX8dqW7pJ/yL5ts/O6R+Z9Mu5yqY2jejOqqfv5P/a1NcLy8vIP2LrgB++yzpX6r/E2dOqIWxC0bn/0wCWCJelGdu0+iI0DBe/qeXB48d0/I/KqIEzfUPeoF/2eBfNviXDf6bjV0BHDaLGv4b7n4EJvinB0BerOjW3zjmbnowcQTI6eox0Q68d/SzB8O7Bbr9hwMA9ABotv/UY/7D0AMgH/iXDf5l0/Vvt/7Y+FuAoiD/b1wPAO7/krCCFcBtm7eR/iVhBSv/pvunB0A+Us+gePTcgUx/6Og9R90nnSX/28z2Xy9a+IfawL9s8C8b/MsG/wIJV/7TQPnPbE5EVP5N9k8AIExYaSv2894zf+tv2i744VkeY7t5xIi3x/zT7T/GUJYEopH/w7ecVFM3LrovVlz/l90xP1T8ywL/stHI/9EdR9WYuuy+6LynxtdeVldba6N+FRQF/mWDf9mMqNLZY/7tbv/euO9S8/87XlXta7vlfsp/tfs/0R3zb1OF/yrK/wQA0mX/A/sl7fo9itCYjjh6vyeuy79wLGP9f+pV53H5UrDLT8LfA8WcL/zLRoP8fzD9OxX/y1T8KwgG4182+JfNUP/emP+4yl8h+f/y5LDdKP/V5P+Er+W/FP93uC38y0vV+icAkL7yWGXlf0C4f4k/aIj/buU/gtZb37vTeXLzPT8s5G+Bef5xXwlG5P9QWjAY/82jlcVr0v1I/41iqH+vAuiv/HnjvsvM/yn/1e//REzlvzD/3cp/Hf5pP3bpSZ15dlNdmX8rYgtU/Kn8N9B/v/I31D+U2gsE/7LROv/vtv5DeeBfNviXzVD/UWP+S6j8U/6rj1j/cWP+S6j81+KfHgDdWVxjC38jxnymJTzmYywUg1ntLhzpVfaP7jjSmju2s/e36fLfMP8b3nMe549vi9x/dvuJ1vzxbdblK93rhJCdOP+Xr4z1fwX+m+V/QGh3zH9EK6YTCCAsWCz4bzrDUwz+ZTPgv51qzH/h+X/bLQ94ZQLKf/X5P/TzF9XVsSvO89L8t/v3+6gyYNn+pRcna4v8RkT/IvFX/iEVLVP8zx/fFvtb7cRf2B9sPpnH/OJfJFr4H3Gtkv7LA/+ywb9shvq3K4BljflOmv9T/qs//f9Og/1L7gGQRH7g5Bcpfxh09a92zKdu/qES8C8b/MshqoCFf9ngXzYj/e/66L2B8l9R3b5BCyzviWT/kgMAkfIXHjobud+oyt/c5kecx+Nnn8kV/aHyX+rsvdr5H9b6D+Uv/4h/2dTtn7k+SsMbOjE0L8C/bPAvm0H/b0TuN6ryR/5vJjPC/Zs8BMDybdlprQluIdY/M+Vs9tj7qC3M9k2POOM8vMfwNmrJv+M7Xgxs9r4JlwiUSubKf13+7fU9lxemnQ0Kp2n+6QKejWT3Bv39Q5lodv+HijHNv1XwJp2E/i+PdZytdv9QLC3Z/k0NAISzrsKzsqn9M86WlKNnnhn6OgZaf+us/A8B/0ZeB/iHuGsjFaR/2eBfNviXDf5lMyWk/mfiEIDCK/tLVy70nqeRnoWqu37s3qOaSmGV/yr9261/uiT+htFU/1wnJaO5fyiZJt//YTT4lw3+ZbMkOP83tQdAKYX/PHhjQIahU9cPwyml8p8H/NfGyHG+w8C/bPAvG/zLBv+ywb9spPs3sQdAECtU+L8U+nxD6PXK8Ncd1YkUO6xLh1/+1Q/eCp7VlaD87rqf1UV/tIgzafQvtGry/8lXlbqo1PrpC0z8Vyz4B2PT//qZYgogoLn/uu7/EAT/ssG/bPDfsABAScMI/Df1uJt/VNTn5XeOjor8cPMvjpYR/u3Cf5cMs/4XPr4djPIPJS4BFwf+Gw33f9ngXzb4lw3+GzYEQG09dHfq76zbvymyEJ+l8GfvF7UvlX99sZf2Kt2/r/JHJV4v8C8b/MumEv8E/7UF/7LBv2zWkf83qweAHQToLN6u/vTTD/Xe++UPPhHYx9p+RN1/887e6/BNe9TNP+rGH8fRHa8qtbLkvaTlr1gKOZ+l+3+n9xL/GoJ/2eBfNtz/ZYN/2eBfNkeF1/9MDAC0hnXhaE+fUmv/4ane61+GPh9f7Y/Laztj/kbID/WROHo2KLzdto/Sp9Pp9CP/K0sDY/5+MfZeYP+p1dAkBcvB4y0vljsrpWTaE23VWemU4v/w5pNq+S2l1m8sZMy/lpmH6RjkH0oA/7Ip03/o/p97slIw2n9LnzWvQrx/nfs40T0PV4P/niZjhH8ojTb+jQwAlEKSWRzDTK6dUh21PGqmRxK/IP92xc8PlX8z0Ng/VAD+G0lLg/u/H4IAsst//uo89wWNoPwvmzmh9b/GBABO7nrJeTz63PD9fuejO62s3Tps4TZLly/2Httr3QjgkTsPphb/xEt/rBbUW0P3OXzTaSaBK5ZS/S+/bUbCFwz+ZYN/2dRx/y+7HReSU2f5z997lXJdPWhT/oda0NL//PFtqg4aEwBIy9SzmxLv64n3y/dIKn7b5gjBL/3x0L979I6j1vJi4p8JKZjaP1Opf9AL/MsG/7Kp2P/QYYsgKv2Hr4WRvUJKrRxMn1ISIf+XjU7+52uq/DcmAHBwX4qdu0N2OvaizBE4Y3x8434mP3RD7/nSlQtK2XMIKKUOdL+/cCwofmY6eLxtu+J/it36PxYaY7S66vv8tdtH/nMgG/6xX1n8H56M9g8y/MelfzAD/Msmr//nJ92eewvHJp3H2e0nWiNygehPRoUFyFWa4n8Y/SBA1WGixW4Zc0XW9aaJf3qBZCfXuavNv6VP5b8xAYCyxn4EIj+2fBUs/MvKMptJFv9e5b8L/g2G9C8b/Msmi3+v8Bco+IGR1OQ/cY+QuisITafm9E/PoGyk6kGjq/95DdK2qQGA0hOOX76fUZX/ucXQ99L0TgjxoJpqHVAX6To4SOmFrjj/VP6NIdeNIWv6h2aAf9nE+fcX/spI/16hcHb7iaIPDXr7Z4JIuf5xL8z/vAaVf5MDAJXK90d/4uQ/qKIvmLzYQYBSDgyF+ofmgH/Z4F82dfjXpUAIlfkf2YjFNVFP9/mK0793HRAE0ITJkv3rlK4nJK8BGYk9/qO1pv/autIb92Ez86nTgd1/6+Rdva8VQXhOANDLf+cWt2Vm543dRDyZcg4KqJLYm2pW/+3p4KycncXQpB9gBPiXTWb/10fPHdTfP/Q6nPtYehcIpVCbf9AC3f2TJzTEf36vpc4TYXIAgPEzoAW79xAEANAM7g9QOv4CXZZu+xT0RfuPzaO4LqoZA153+u9CLwBDmS/GfxylD/82vb05d8IPr/k4uaY/6+MIGJvfALL6P/L2CSscBADzIP3LBv+yKdJ/2koblTzZ/qF+NPQfPq43PAAM9z+vYf5gegCgcuZ+5Hb5B5k88dpXYz8jCNB87l/cUvdPgBrBv2zuO7M1dyHP3kfHwiBU4z+mEavXmMW1Icr/MKj4y/ZfOq1/NT2nTGZcKfWlxZcS77/7gX6imnnubqWu+Se1+MufqZ03Pe68d3Lx4MB3li77xn10x4Mc3XHEe6c1d2yntmP4P3h0xJgVaVg+/89uUmrsmlz+79x850AvlDLmBChtVuj3r3Metv3rje7rqzFjo8wjeuxUwf4Xjg36L5pSZwRvrv/o7qGa+a99tvdm+x8sQq/4/O/fqtQ1l0vxH+c1aQGxsuui6f7DVJT+Y/2NmBMidH34Py31PtNrvDBjzoLsI+2r9p/ml/X/3+peB1bpy42amf7N8Z8/OGCV6V+z6mr5HHr75cgTefLCi87j1o274+X78FX6LV8wAPRgWLepQv2fOBMcCmBDT4DaGRY5L9T/7PZB/6A1+JdNJf69Vv7wBoVi6ew/LUMq/xAkT2VIV//+34X75Ocqz3muzL+ueb+4AEBJEAQQTFQQAORAEEA2+JcN/mul9ntvEZVAXSsIMJoig0C+Y5rTH0M4swmCwDlolXkdiBsCsOaOl53HXTf+piNt5vBtausN9/YjQP/iXufx5PmD0REg35IQUUMBGAKgBfFLZ/STquv/QD7/x3e439u2eVslQwEKZ/qU87D7d7eY1AVsFPFdJ4v2v9393vzxQf9G0Ez/w4YABJ7hv9H+AzmBnR+v2f495/mum+9x/f9n0r+h/rN1j68h/Qe6A8cMAUjQ+s8QAAP9z+5INZTH10F9YBhAOf7Nzf+znZca7/+zKYZ1VRUQNHkZwExcee033Se/1n1j9Zdq9kMddXL1lwHxHpMfukEtXbkQe7yLP7zde2o9315oPaJuDe7QGksQwnCx/85Y6AKrPD5uZjUm+b8i/ElO/x+c/oTzePR0x6lszO0yJgN1WexevyuN8q+q8v+L11z/7bbrv9PBv9bgX3T6v3L8HvfJx7pvkP5F+R+gAv8FFOalWWlM/j9/bNvwANDgr6s2+CMs/6/9/t8a8fu69u1rpooggNghAAf3uSoWHjqrDv28P4Y/PAbEWxrC26Ax4F82+G8+w263+BcM93/x6Jr+ax/SIITK/DO8Q0tamqb/SieCFdcDIC+Ta6d6z+3uIfd3ZtTz7QXvLWtv52zr8fYmpQtbD92daL+Tu5IPo5BM2P99izPq8HTfv4AYqmhGpX/8Nxv8y6ZE/5XN+N4ALEHpn2tBI7L6t4MACSt0zvd93f/xrxGTFad/75opK4gktgdAuBXAI9wFJOnFkJdh3UygNEr1z2oA2qNN+odawL9gNLn/R61YQyuwHP/FLG8GWajUf86VAaD489PSLP1Xnv/TA2DJPRGdjvvYXheKiVhXhp7AyfaUyjXu1zt+0WP/u1xNPAOBbDodd7KP9jp3XdQ0/pXfP1m2OP/GjfuXhKV5/g/1Uq9/Kvpln7OYvXsT9OqT/qn8ZztXWSeBc66B3Q9U6z/lnABQNkvV+Xd6gYyaFDJmktCyEN0DwObbbx9xTvnFB/pRoDiixoeA8bj+90Sv9+kH/40E/wKxC3/2VlH+bw3ZIPt5NPX+P+r3Uy0oEf/qPBqU/8LXQqnLfkHwGqjDP3MCFEIhaeTb9af/WhEfAEhL+CLY2wlcOGTc9VNq4Trs/0Ab/5IYkf5tqNxpTp7lORP4T3MdcL9IjhbBkhT+s+YLXBPDz2Gu85V3ad4c/uPwKvxU/LOdO13zf2ggWxvmnwCALwq0/46na5EwsNYkVI3r/+79nHmZFOWfwpwBrf4l5v+tIddC1AYVVf6HFfpL8h/1GddEsRRS+a/IP9S5/nuXCvN/MIRvC/Yvfg6A1dfmnBPR+bVF9Yn/uk0pa/hgfGvxqr3oo/N876U3IuXbUSGdVgIQRNRkSokT5czqTGr/S90xRLv3dP+OFu1UEIsVnwPOLH2qkPQPFWLlK/yXkf+DfmO+48C/MSQbIz9qzH8I/BtJK+uY/zD4l82qbvf//vVayQoQ4gMASWni+A8o13/e7oagD6R/cykiHeJfOxIXjvBvPLkmyMN/Y8hcKSp66AfIYmsB/hMuA1npXBEMAcgIrT+y8fvvtf77oPJfK6VHTkn/ZlBWOsS/+V3/84D/2qi88h8F/uVU/qPAv2z2VtP7r/T+xAQAQhy888DQ6M+pie+OPKl0/5ftn8q/NrSGjQV3tm+ddrYi/UN1BFxGbKmPh38TSFTgwr/sJd/w3xgqq/yT/8umLP9pW/+ropFDAHbv8U0UMirbsLw1HKdbF1ZPDI24nDx/sP9iJeuvGw+9Hj7mBCrDvlIS+293U04n83UAlWCNKBAsbnHf/3PVmt0+X0H6B71w8/8j+6Zbs9tPWMPuF/ivlLi02Moz5nsQ/BtCIWP+B8F/oyr/I8b8D4J/UVg1+7f0WipyosGV/9ImUihy6T9WADCPZ9TZ2O7/tP7rS1FuWPpTNvhvXst/GvAvs9u/B/4rRbvJVfEvm70Z6n9VVeiV9ABA3ZM/JOn+v3TlQo5fBHla8dPC5C/GUkhgBv+ywb/syj/+ayX1vRz/UCSkf9lsbfjkj8wBkJBA948c0Ukq/831T+u/nhThpaj0D2aCf9kt//iXsdpDHPiXDf6bx8EU+UVT/Te9B0BrZAx5otN/fnGzUh/5R9WZmHRefua6T6mr7151P/PWflx6Y8RfHIsd829X/scY8l8l6RPoRHukf++K2b1HYKW/9HlJiyW1nwT+ocFXNP6NnPgtRz6Mf+hD+pcN/pt170g7R8iErPJfkwMAhUVnTqnvJjq+2/0/ulMFLf/mEudfXOXfMIrykzT9QzPDWPhvHPhvGIUFgCIg/csG/8YQTsuRc8ClzStO1Vf+K/1vNC4AcHCfaoUmAsyEHf0Js1c1K/rTUAqZBwD/0Rge9LCSZrD4bySJ8wX8a0HRrf/4N4syCsCJrgHSvxgirwf8N5Ok94rP1Ff/q7SPbeMCAF4QIPHO1y/1ns5uXJM0+pOayTU3OI/v/TMTAJpEUf6hdjJlrPhvDEmCPwPXCP71JkPlf1jZAP/NB/9CSDhE0389kP7NZmjjX5bGq1P1lf8r6WHaiADAl6fvdh6/tPiSan/ylcBnV31j8KPoDu1weE8ptUFNuWdlrPu9jm+OgM6o7v/DceYAGLkX1Es7k3/QmqibQoxD/MseU47/BpKk8t8F/7LBv9GEUnj6eZrw36AgQIZyeltU+b8RAYBAIOCcr0bvOAu+DuN9+ie3/FGvkPiZqW2j1n5MDXMA6M2JMydK9d8Umjrx4ex2/Asg9saN/8YztNCGf/PvS2HS3KfwL7vMgn/ZzOpV/qsswECD9BD+5uKJqLcbE/2B4eC/sV2/E6Vh/DeCzGPq8N8YMt2z8d+8oEAa8C8b/Mvmb+qp/1Vav2xUDwCPV28/HDn7o49eF5H2BvfJ99551Xn8P898NXX0J0n3f9CK2C5CWfxLw/ReAN4koVFzheDfrG77Ka7F3jHwLzsvwr9s8C8b/MsG/33G3HKWudvV0LakFlR7s+pvHwttm5Xl/1xNu9uH14072+r4emf70cJ3VbvTnyCwC63/5hDtynL+611Ci+qUOrivo9aPXeds+K+mdaUudj+sLLWilL2t2f7iwOf413Y5n0LAvxGUdp/Ff8NojdhC4F82+Jd9D8G/nCEAVpUFSzAC/EOPXTffS/rXjzgnuV2Fl4fFv6xgJP5lg3/Z4F8udi8x/A8ycWHpnGoS69qTcR85hb+ZZ291Xiw8lGxNR1/3b1r/zSbS/6v7tgz9Ev6bNRRgZn/X/8Okf0l4N3/8G8WooXyJ8yL8ywb/ssG/7HsH/uX1ABjJoZ+/aM/+7mx+Tp4/WNtvgmr9R4H/Rg0FiK1AHHoL/wKuQfwLIEsgkvQvG/w3Fm+Q51DwLxv825MAtpoVA1gOj9v3ZQMzz/Yn6/vhmR+q69WvDHzfOt/pTY2491L+yd+uWpfdJyvdMcahzzsbOur5SxedaNX9G6ZU+9LwZQshJSP8L3QXgvzg6i9K8d84wtUpzTvRz2wMvfGuu5jrD0+fUterX1ULoY/x3yzWfPKo++T8nJr5zl1Ktbv+z/1QXd+y038Q/Gu5nnNm8C8b/IvDn2fY8/30SixO70/d8n/Ny0/Gs6TUobe/p3bdeI+aeW6rfv5rplm1/wKS2amJI1Fv0/3fbPAvuxdAYkj/zWPXzFziffGvHbmLyLtm5sj/BYN/8WiX/uePD641D+Ww68Z7tPOvC41cBlBHtkxvdR7tlQr8rF+6oXeB3bnyefXB9IVafl/DaGyC1RUT5wMAORxa6PYEgMb1AkiS7+Bf9hhg/IukNWq4Z53YQYDZ7ZFrzUNBeK3/9iPIDABY4e7fSfB1/6AyaTb4b3BPgASFf8f/7nc3qYPXn1UHP/m82v3394/8EunfrK7fcQEor/Xvsb//Uqrj4b8ZwUf8ywb/Svr9w83/v//vtMz/CQJU0/r/2Gt/nOp7e4XU/yQEANLRHatfFOPd68dr+fdee3Qm31FfVvcN7F8VnU53zoFL3TeuVbIp2H/jaend8+DOz3WfPOsGAQ6oV52Xy+dnor+A/8aM/3bw5oBoLybbH//NAv+ywb9svBrOhDv2W8f8nyBAiXiLwrVDc8PFsaJE0fQAQKbWX2gEvQoE/ptNVBDAv+ar3/+D796lDlzvBgGguddBnH+QEWLEP1D+E48x5X+CALL914WUSQBTwdrvssG/bPAvu28J/mWDf9ngXzZ1+WdiQD3YW5P/Omh6DwDtoj9fWnwpMDlN3Vyz/RXVZHTzD9UOBYjyTy8AOdcB6V8GadI/yAH/sjHNPz0BZPs3LwBghVe2T0lrTc6/f2XE8ceG/16r4OhP6PjrJtwx9u9fWlRPXXpDq8q/zS+Pf9Z90pSl3KyE/t+fDLzrZbySon+NwGdp92NKHXqzO9v7ytxQ/+umLzqPS+enA2kS/4bNBRBOpVZoMspk6b8H/mWkf/w3lGz3/x6kf8NpgH96Asj2XyWN7wGgA92KP1RHpvNNxms+u26eS+tfREbfkCBA0gAq+a1QMqR/aB74BwCoIwCw8NDZgQx45tlNrVq6f4QjQEFaZVcAQ5V/Khsa+4dmMbP/LqXWqVrTP9SHDvk/1AfpXzakf9ngXzb4rzAAEFXpj/s8LhiwdOVC6r87OTHl/xuJxnwcvPPAqF1yVwz3dgbOB5VNTTh42+EkXY2913hrvv8wODe/F0As+JcN/mWDf9ngXzb4zxMAiBjzP6ryH7e/HQjo+Mbwtyem1OXL7tjcpCx1+vuv2zellvdcDC39MB7Y/9v9yn9RhXzLN24kksfbm1qj9oHCGO7/Dtv/e3ZrX8C/Pf4/pgUwbyBAu3kfGs2Ez78z/caaRP6hAfMB5Ej/ICP9f+/TLzqPb760Ef/NhPQvG/zLBv9V9gBIW/kPf3eqhqEBUfgqf0l/z8h/t13xV3IZdn60Oy8Juv9aKf4d/qCBdv9WKCT9Q31BgMKDaviXDf5lg3/Z4F8280LLfxNlV/6juvv7v3exwCDAYOt//iEGWVqkvIq/wFb/pJXksrrXF+Hf/5tGXd9x8zuIykQ0osr0D/qBf9ngXzb4lw3+zaGMudHwX1UAYFTlf9ikf95n3jGKDALkpFXE/lT8R55LHVwn+V26/k5wKbolGN/NGQqQ9dgggLv2nHYeX913u/9t/MsG/7LBfz3oMky2pYRRyioAgcr/kFmYZ76xubXwB2fyBQG6/4Llh93W/wG6Q0C3Tu9KfWgRTJ9yHye2uI9XnYGTaUjTNb54+n8d/7JwfVu9mwf+5dDKmv7XjAfHhIPhpPT/weovnMfblNvlc/cepQ7uK/9ngib3/+Xr3MeN3XLP+UAACEyD/N9UwmW2bEEA/FcfABjW+p92uT+70m9X/rP8jpi/n+l7s9tPiIv+OLzfvSFmQ7uVDrL61+G3Q37wLxv8yyaL/24QgPxfkP/dv9tt8Oi4D/hvBuT/snvz4T8dQxdJTkvayr+H1/KfNRAQ2/qvhrb+l9WNVAo6Vf5T+5/dfgL/ZpN4rgb8N57U/m+6+yTpX7D/E2eC+b8dBABB/v/2PP6bA/m/bPBf9xCArJX/Ilm3f0pNTkzFfn7kzFfU/3LjA5X+poaiU+U/cfTP8b8R/00F/7JJ4v//+Ojv917fdPdJde6lrRX8MtAm/Q+5/zMcQID/6/6nkf4JBlVGoZNBZ8n/t24K5v8MBzK3FwD3/xoCAEsrSm35ZvbKf9sXQMiypGDbV+H3P4+K/rbVpNp+7F51dMeR3ntjQ+YoEMGH3TGRamWz+9gys/Ifx4D/4/eqo3e86ryeueO0Wnit2xVQKvnngND65oH/RvsfSdj/fS/9j+prdz/tvN61aac695KSTbn+097PW2X7/51jX+j5j/qLux9T9TLu9kk/+C13kkK1eLvp6T/pNVBKOWLA/4n/oe+/s1k//3KXdfVeV5r/a++/7PyA+79ocgcA8lT+q+TomWfq/glQI6b7n91+Qsc5IIyJIJvsvzT35fuvd4JQA/yX6rY+/1lbdEqrCOjqP47Z2WvdJ7eUfH1Un/5H7VtK/mCaf0F4vr1AAP6rzA/ML/+JSP+zJZUTMjV/26313qZqJucEgowDNf984V82+NcLryBnVZSHZD7eobNHLLr7Fo5VU8Uxk/+s34VEtEZsUaR1gv/mBQLSgH/Z4F+HOQB++8adzuM7VrAL2cn5b6sqmIoY/7N14+5K/rZgag8ADRv/g3854L920lbaWrr4Z+x3IZQR2El8jZD+G1XpS50/4L9R4B9UFel/d4plYItqLNBpnomJ3kKpSWkF91+6ckUtP9xvhb/v2JPBjNtaTXX41RS7L+/pz/7fbnD3D60LeN5q7H1aFYYIEhU6B/yvKHNp1T4HRBD8y/bvUldLaur0v05NqnG1Rp8gQN0h1OLTf5H/vlEVgcL8a8NKO+ilbPTI/6OGcSWpBDbPv2kUe//3Xwf4ryI/0Df9J//rOdP/7gT3/l7lP+/92spZ1ii4vFD4DHiHdzxl2ZuqmYStP3UXv5rIsO6/lYH/2sC/LGpP61nT/85N9wTyf4YDlOI/adfvrMcvzD/Umv+3isxb8F8bxtz/Sf/a+req9r97SOt+GeUCXcoauYcAeK3/Dx57wnl9YIc7w2Y/CPBUmptsa3nPxdQXybDlH8Ktv/4VAKCQBOl89ntd/3/V9V/2pD6Z/X/KXQEAivWAf6iYTOn/6bv/RKsb84kzSiKtAicMzOO/7HuUBIzK/0elf8jmAf9iaYz/3REt82WWB3QYejixdOVCIQc6eO6I2n3TTnsIgPP68I6nvI9Km9kzDsZ+V89z546oB/AvFvyLpKiWvkIh/6/Hv3fvT3n/L2wd6Bz+Ky+jNI2C8v+sQwECkP6N8+/fJ+0wgAHw34jyX+Y8OY//3RU3ANQdBJgYSzdEPzBG3xuDv27flPP64JkDaqw7qGD9WTfy8sEjF4MyCxhD4WfmG/Zarv2RDGvHPzx07P9Yf9QDN/z89PzbI5UOmeB/w3vO4/zxbfgX6P/aX3HHf7350kb8F2pi6Lserbr9X7fqfr5tczf9cxUUYsIrA2RM/6OCAP3vF+c//m9AY/P/gfRPLxBd/CdLf8X7B/3Sf/z9wPT7fyvtnAAd5//rx93lGj9Y/YXecwCE8QoGBUf5Mx2L7v/Vg3/Z4L+RWBn81/L3/ZD/l8MwxynSf6ti/1QAKsCA/D+8Dj3I8g8lgn+95wTIHAAIt/7XcBFEctv0XJLduPkXhIn+af0vBGPT//Wb3if9l4zt3POum39af4rDxPTv859nckLpGJv/R6T/8JwUBAL08W9VmP/jvT7/hUwCavL9f/ceAycBrIHg5A++7h9+mPyvseBfNvjX5PxX3Oo/8PfJ/0WC/+Zi1eg/3O2YISF6XgNlpn//NaBlJRGanf/vDgUBFtVp5/Hds9fWEwDwj/kf1fr/8enbncc3F09lT+6pFwlaTTT5w8W/c3/bdZ/6cco/0Gxmx28PjDVRzmie5HR631Nq982fV2eWL+C/TIqOUb/TXf/1lq7Hq+0kf9+49L982v1tN/7LMTWtVlNf59pQt/8Rv+cTh+Zyfb9s/+u3aJb/193mZEb6bzXWf5iJrocLXS8fKXmZCDP8q4r8EwQYeb4b7d/7BV4vkFbj8wPSf72MuMKmx7c4jz9f/MB94yO/qLcHgFf5T/kd7+morjeJE1yapR/80P07dD66jxs39Svyad2OavHDf6MwOv1v3LRa/029ofzeXz+ovX9du/8ZRJnpPzH4r42m+ycIUL3/1McuOf3rFQSQlf4TnW/y/5qHABTYzTPc7cqm0DE6z29YyPI1KHGpJh/4T8D88YFZq4thw2Lj0//habPTf2nu0/uPPf+tfevUAzdnWn5HtP9S3ZqX/qMIj8/O69+IQv38z6+4T/5hm3T/Wfct0r8R10yVGOxfmei+tPxAv/RvSbr/1+1/rMjWf7vrT7j7T9LoXyiiM3QilqjoT8K1H2tPyE3Ec3zwrRfw32wak/5378nW4wUiTuq+dc7jc28d1N3/yGPDyHNXRfof+p2c/m24Bszwr0r0PwzKic31nzTvzx14bCBVlv+S7psl/UOeHgD+6I+37mPcnAFT+2fUxYcX+pGdoFrLL9R7XHjobOBzfwv0QLF94pqR3X86lwwd71sp7Uy9ANrd73mPYfCvOZem3ceV5EUf09L/zE2+a9P379v9mFIHv6Zkk9Z/KAdY/8yUumasbaJ/LVp2akdw+tfyGlhpB73I9j+wb43pX79rpSYa4N+cXiBl5wf6p3+rxPxff0r2P1Hm2H//RWBz8eGFgRt6FEMKApFsnb439rMDKvH4IxiOlXUuAPw3AiPT/8k7hqd//6yrB/cN+yviGXBgp/dwAUBj/1FQqJeT/uPgGpDrH/dy/SdxX+bQV9Noin/SfNYhAEnHftizgXozgoYvhK5cK0nXH/uz+449GXjv8e8/Ebv/kTN7R/42KA+vuw/+m+/Z17VrAFP917EOaxMxzD8FvBRw/5cN/mVjsP+WbwPZ/rnn550EMAn2RfCP77rrGGYZ77ProzvV/FUVuAimx4P70PqvL/iXjYn+dQwCmNozQSP/UAMG+adVSEb+b6VwT0Whef79r60MvQDIJ1KguX9I0wNg3b4p56SFW/5Wx4KbjT0RxLha52ztNesDm2qNBbcY7Ekd5iPWpF2MWafWHvsRHofevn4JyXnxskmrO34nvEWgm38dK3WGERsx1T39n35NqS2/1t+GxoV13DRvCTDeP6TK/027/+M/J83yr3muqiHN8u+H60C2f0jaAyA8/t+7CIZ1Bzm/9FPncTxlMhs1m+PJ8wfTHRCKIHWXGd3820EAU1tSTUQ3/1Bs+h8254eB/mnZGX1+TL7/D2sBhub7z9q6799PcoWxaf4hHfiX2gPAq/zbiT2c4KPGAV/bvs7ZspA28Q/b//nr3/KeSs64iyDWfxS6+d+9x7/0W6afJZ3YgpIJ6d/vHzKBf9kYff8PpX/yAtn+VYZrQXqvgab6V8K9JqXJ/sWTaRJA/4Ww/PBFZ8tLnshf1NIPUA5xgQB7gg9vtk+d/RMEKBbSvzwMzP8pBBREA+7/XAuy/UMO8C8b4f4t1fQAgL2Oo7d98Ei/9T8waGBCqXX7Q9Gghy+qyYkpp8uPfxvAWg1uGeUP+86BiQXVWWrbGzf7fCT2b6/12Z5Yp4X/k59aUDff1La3VtSYaoIAibGSzPkQSP9qNbAN+NbAP6Tzv+5rU0H/muf/+C8MI+//CfyTE8j2D8nAf8w5EQL+G07qHgB+7JtA0hkdyxrzQ/S3Pkz2TxAgP75lXQaw13D1b3GQ/s0gqtePyekf8oN/2eBfNviXDf4bPAmgf+z/KLIWAodGcfNP9kG8Nx+N98/EgMn8R431GuXffs9f8fee+/f1lnmJgvRfO41P/xn3lQL+ZSPBP0v9yfYP8eBfALl6AOQhT+If1f0f9Kcs/3b3vzTQEyAbSeZ7iCoY+HsFfO03nq7dP8hO/1AP+JcN/mWDf9ngXw8mPnj0YtQIl5HRn8k1N3SfxTTh9Y7njvNKLH/+28H1IUPfXzsxObz750r0OpGQEMP9n/5Re3jFPhwXtugJkMW/Pd+Dez6HxxCnnr1VXXzojdjPD+94qvf8vmNPjqz8La0oNak6zvOD547YvySdf8js3z7r9tm1x/r2GOFfu/Q/CC1FAV8Nz/8HwX/AV///+BeIPP8Q8NX/P/4FDwEYRj/xlxD5GVGgvG16LvazA6oXzOCmXiK6+8+y9AfDAcpjVBAgGAzoBwSSsG5fvyfCN+74mlKvsfSLztSU/iVN3FQ6Dcj/uR5k+4cc4F82+G8OUbltZPTn49O3ly8/BUz+VBpi/RM1Tjf2K20QoAyWH1hwNijX/+dv/ryaynlN1JT+h1X2qCjIzv/xL9s/DIJ/2eBfEIl7ALy5eKq2mZ6THIfW/3IxxX/e6L8XBDi4L89RwM/nP/rbzuMffv+L6p2r44Fu/0VhBwGef/sQrT8l8cJbL5iY/qn8F0SD8n/vmqDyL9M/ZAD/PUReX/iXGgDw7eFGf9ON+RmZ+YfH/CSA6G+FGOJ/8vqM2XNMZ2GGBLi0J1LOqRHyf9fGneod3yVzTeuqeuD4F53n//Ezf6ZuzjQIqc/pt/vPb1W7hN6eq0z/qtz0H/p+xzfHw3XjV9XVqx+og+cOKeVdlyvuEBDrju+5r1v3OC9H/EquEpn5P5V/2f4hLfj3I+/qwn+jmUjS/SNrt69Ekd+UmT+UCv5l9waI9G/P+H/x4YXC0//Wb96q2t0J/fxLBoK+6T/Nkk9l5f/L/mtxaeBjWv2z0+T83xJZgE9Hk/3DaPAfjZR8A//CyNn+Vn63ryTHo/u/flTp//D15U7+KDAQMBK7wj6sMjjK/1+//d3Aa/+xcgQDpNyoG53+/f7d8FCfDGu8cE3UgIb5P9eBbP9QIfiXDf7NCwAUFv0pWr4fuv+XBv5lBwIKm/wvbeU/jD8Y4HUB9+YR+M8//YuB/U/eEVrKFIxO/1H+d3X9P/ezvwzuvDKjvnHHnzhP77/xHioADfA/DO7/pYF/2eBfNvgXyEAPgLZ/jWcb60qhM71eVWvUxsmbndfnl86r8fCYsoF1P69Rt03fm+o3QHZM9D+zWRVHgimkmhwICPv35gCYefZWtfC5N5Tyxlp26VhrB8b8j/J/8+TGnv+BLqAh/x+eGHP8++cRAI3Sf4oxv4nSfwjP/y+83VbCfQLeUreqe3rzQWwpdvEKcYjP/4Vjmv/2TVPBbkLhAUCEBBvtf/KWGbV0xn3+9ekvqjnrz4I74L/R/tX0lJraoKrAUg2k0AFYRS7zEnWso2f2DrxH9399qMO/r/W38qzeDgRIXjow3FX/t290W2ml+AfZ6R+C4F82dfh/vuPeg55a8wTpX6D/vWfecB6/Pv1Fx/99x55M9XfAbP+vbnDT/5c6pP+8AQAnAV38wllni2NvN8PNI9+O/DitfzHYx8rTTRAygf+cgQDDAwIj/c9859bYL6ep/JP+tYT0Lxv8y8Z4/0+teSL1d6A5/j0IAsj2D9l7APSiqPZFsP/TT0fKtx/9F0KZkZ9h3T9o/S8c/BeA6UGAuPT/tU/+6cAXTn/hjVJb/kn/lUL6lw3+ZWOkf3/rP5U/ef691n8/XAdy/FfQ+m+phjIx82xoALW11jmZC599wxr/b2OxER8b+zN73I11yTeOY6X/9NTKdwfG+I6Hx5T4Tu2wC8md/CfDHNCQjnYvE7BWX96p9qrh/v2VXTvTtdfq9jj08++qdsn+T79WcYU7YVaz+7GC/p5V8XwDA/77Y/qvvKbUwdD5nryk1Pvvr+//3JUPKk3/lftvOinT/zObg10uraV++se/gRjm/90Nr6vPfuS22O9Bs/0vLSrV2hx83y6HHN7x1MDxHRgo0Cj/dn2j1R6P/E7gOvDAf6P8X9z4Y6XOue9v+bXYr0PaZQBnXrnVuRD2qnvjslDn/UcX3Uk37ECAH0d+QsLivajRqNmEoVRadsXq4L7gLdQ/AV644mVntvZ8PI99/4tO5T8p+DfKv53+A+89/9kvq/tf+VLgy6R/4wnk82H/XkDqj5bcAtZXJoMFAfw3Ov333se/uPTvoHv6j6z8gRj/HlwHpdz/JeX/lmowIycBfLy9yR8zCz/vvbYDAV4wII/8pEv/0P2/GrwE333ufz+WPJX/tP79vw9K9+89Hzjnf3TLv3G2qtM//ksn0n93voveZ3ZBwCsM4L/x6d95roP///CTv2zdFwo+QiX3fy38P7P5ydj7P93AZfv34DrIhdb5/1fOPVtm+d8KvW6JXAXADgJ0NzWwbb61ZW/evo+2Q8twpJSvWfQHlLJCk9t5gZ/YxLDwkDsz6yjwb5T/sO/ANXBXtxsu6b+RBG723nu+R/L/BhMu7IXQwj9BgPKIuf9HvtYt/6fyV6j/lmn+PbgOmp3/l4ClBDARXndRtS6nOw2L7iKsj2/Y1NrbOWup8/awgTec4MAwYgVPrAm8PH72GTXmC1Os/XB3HMgl9+GZm54c2H8Yq6sDPQgi2b3H+Ze3mhfzycXIs9HuXi8XH3pDzTy7Kfb6yerf8zdzU9JfBKmIPp+xZ7k92R8SMDd5mzq08qL6mvpT9dhr/87dYSKUv+RN/9e46b8tKNvuTPQXum6v1DwPSuhKmPvd/idet8BS8/9R/iEfKfPTyv2H7v+q3U8b9/0dY34LpxXIUVva+U8AcwIU4j8yZzDBvwdzAjTg/h/27xvE3r5eFYWlhDDmzegYntkxD5nlJ+SZSwvO45+3H6P6Vy5WkevEF+X/6E2s/V0RbhBsNL19dt14r7MNI6//A8pN/4R/9KTs/B//elPn/Z+WvtJomVz+47rIRapyto7+PbgOykdn/znqPC3VQBINASiSJEtGbJ3epeqk2/oPoxNAK0kQwB8IMME/ZMKOAPdYeCB6GEiR/r+qilpqAaoC/7KpIv+nkK8vdd7/uS7qR4fyH9eBbP9DsJQwYlcB8Fh46GyvC9Bj339CzV8Ndr605t0ueI9eedoaFf1JG/k5cuYr6pqxyUpb/32V/0ZGfEpgYFb4KLwgQJrMN8o/rf964nX/mnnu1l7l336c+damQtO/1/r7VeWm/6bfzB8892Vlkv+y8/84/8z4XRqJ7odV+U96/2f272rRzX8cXBepaTXJvwfXQbGY5j8Ca8hnLTkBAN+cAL7Kv0O48u+woTtm4/2YI06637ld/bayOlcH1uycbLnrRh552545sq3umZ6zR712j3WzWl0JjtX/yNzrzuPav7+h+05/DKB/jHg8U+4/878/4jy2/t+dwyv/0mJCaS91K3kQwF9Q9wruHxl3/b/grBzQVnPTn1FKvefuPDGtVleCfhfOuY+s/V4J6TO+dkfNHHJvAgc2nFVv/e5Zte65rWr3xt9y1uztxMwJEBX9bavJgfTc6Y79Gt/8YSWBAzd9ST1yxqDlrFLm/0X5t/MTexZi35jEht+6K8HSzb/qvl47PTr9H/1WYIyqC9dDuWjkP4rOmZtV5/b+67ZbHAQh/v2QPzTLfw6f1pDPWqJ7AKRl76Wz9oSAgfds+Un5qx1PD9+hWx/8D3+vyury32jhKUlcsbe7f6eplHuBgD/8/hejj3fuUOx3WfpNX+xK/4OX3PRvP76lzrqV/5RELf3ikWTpH6iHZ9RZ9YjKnv974N9M8C8b/MsG/7JpkP+WEkDuAMCpD7lrPj7+IXcpwL3n37DsIIDN19tPKKWCszoO460vJFs+zubw577sVkzbTutPaln3/4ud7ve3Bt7uHcc/nlkCeVvUvUq51xUo6fH+4jeCy4bcfyx+XPc3Pr1fqR/k+51QDp7/o4eUZQcBbL7aeUI9+MN/n/gYo7qIeSt3GNUiLsz/kW8qyy4E2Py5ekJdTZH/Z/E/eX2+QCSY7T9M+HoAWf5Hce0dZ9Qrb59Rn71xc+ZjgLn+yR+aff/PSEsJJXcA4PZ/DkZ3vt5+ovVox50P4NGO25r/dRXdyuvhdv/PzuEdT/Vbqbsty7Esjr4ApFX+i84I7CCA/xymKZAf2PG1wOt2eLmXW2V32TGp18j/3H5aLWz8njp4/ntDv+B1/0oS/QVz/P9b9bTTYWtU/l+0fy/vIRAg078fAkLV9QLU0X8cBAFKwwj/HuQPhVOrf3wWHQDwjYY/PPdUa+b/Hr7Eg7q+rR5X3d4A6g1LnVfqUeW28j6z+UlnHIifpfa4anf79T/4SsQ6vuEKYN4FoDcMryxS+U9ZAAifQSvYG6AzsaT+0/7+x9+Y/t+C5/tzfzZU76m/C76+fW64P6h5XVh3CFfPf+vdX1f3q1+P9e+NCUsxQQzOdSJkY+cX+u866b+zpP5A/a+l+V96N37HrEFISLEk6Aj/WzYr9ZXu/f/fzz+mrqr1pab/qOshUCiUNqdPMbR0Tf9pef+1fsv/kdfIF3JjmP/U+QOlDePu/wQBigsAjIz+hsX5K/hfV19stTaP2102rF7XjQmlvj79xcHJH7rHefDYH6oDO/5ClcW6b844F9DyF3priTtQ8S9sTfgebiBgUv2n/Uu9a+jRxT8L+J961m3S//xH3Z4kL/w02v2rm3uTQZIlG0IS/0mjv173LzAHnfyTv1fS+jvg/7QbwHWO8R9nv6ZOvx59//fAv6z7f935/6h8gcBhdkzw70GlcSiZVkar0z8+a5oEcNikDV4gIHwR+Dl47gW1br9vataVLWr5C6+m+nvr9k0NuVCDbcwUDMsvCP7+w5OODy8jGOYfmgf+ZYN/8bS2/mRGnbxlgfzfXFoS07+U8mGZgQ5T/FNpHEmmydLr8u/4jJ9SDJRSY8POwsyzm8KiLW899yyEZ288teG7ibp/PP+PR72t9crC6637vvOl/nbsycA2vPLvP+YhZ4PE5G559zKCsH+v9T8OWv+NxvK23384uKZr0vTvi/7S+0Mfn4Wlf/xrTeD+n/UgJ29ZUFt/4va+88C/GMj/5WLU/V9KwCclUec99b2A+78JPQBaY6PWebeDAK1ucGDw66F1Hq9VwTH/9lrgNqfefUGpd5VaO3ZN772j5/ZGjAI/rVo/6A/8fsfuSaC+HPsPekQlnCGU2eSjsarJDD3/N4xdo97/5/Eh/pV660z0cygBq+SjpU7/oBVW9i7BDvg3Mf0H7v9pvG/pT/+hln99oXdPIf0bQtFzJpD+m+x/1N4tteLuY0z6Z86Q4D3ASjU0YPDzqtM//vINAbAr+t1Wf0+iFdMTIPIicKf363MkZQWO1j/Z4L8x+POPxOBfO8KVwTTfSw3+tSFw/x/yeaHgXzb4N4bRlf8M4N+IMlyc+9z3BPxrMAeALwgwVOp9x54ceC/cA+D3ujMC+3n9wovqwi9/ppLyoPLNEZARJhXTh7T+oRoK6AGS6AaA/8bNCZLqxo9/o9J/4RV9/OtLQb0Ahw4jwX9j7wnc/5uZBxR6Dygz/TOko6BJAL0u/1nmAHjhnDvWx+b3uo97O2fV4+1NqaM/RVT+oX6y+odmgH/ZhQD8ywb/ssG/GaSsQLWa4J9KY/no7F92AMBaHfqFgbH/3SPcvrLTfbJuTeDjl5dfUJO+v/L4xKbW3s7ZXqTw8uovncfJ9ozz2FlZ7u/cHRvipz1R0BiRiGND9ZHitP7BePAvG/zLBv+ywb9s8C8b/DdxGcBTE0fcJx8KVdB99TmPx9tuEMCOAnVfBz5/ZmXB/7IX/XH2o1LYmEwgrX9oDPiXDf5lg3/Z4F82+JcN/nUNAHiVssyEZ/1bGR0JSvo3c/820InU/qFR4F82+JcN/mWDf9ngXzb4b1IPgBJmBqflt/ngXzb4lw3+ZYN/2eBfNviXDf4bFwDI1kWfyr5s8C8b/MsG/7LBv2zwLxv8ywb/NTFW1x8GAAAAAAAAgOogAAAAAAAAAAAgAAIAAAAAAAAAAAIgAAAAAAAAAAAgAAIAAAAAAAAAAAIgAAAAAAAAAAAgAAIAAAAAAAAAAAIgAAAAAAAAAAAgAAIAAAAAAAAAAAIgAAAAAAAAAAAgAAIAAAAAAAAAAAIgAAAAAAAAAAAgAAIAAAAAAAAAAAIgAAAAAAAAAAAgAAIAAAAAAAAAAAIgAAAAAAAAAAAgAAIAAAAAAAAAAAIgAAAAAAAAAAAgAAIAAAAAAAAAAAIgAAAAAAAAAAAgAAIAAAAAAAAAAAIgAAAAAAAAAAAgAAIAAAAAAAAAAAIgAAAAAAAAAAAgAAIAAAAAAAAAAAIgAAAAAAAAAAAgAAIAAAAAAAAAAAIgAAAAAAAAAAAgAAIAAAAAAAAAAAIgAAAAAAAAAAAgAAIAAAAAAAAAAAIgAAAAAAAAAAAgAAIAAAAAAAAAAAIgAAAAAAAAAAAgAAIAAAAAAAAAAKr5/P8WV8M+bgpqEQAAAABJRU5ErkJggg==';
 
+TEXTURES_B64['Rain02_Black_Spritesheet.png']='data:image/png;base64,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';
 // ---- Asset Loading ----
 const images = {};
 let loadedImages = 0;
@@ -257,7 +226,7 @@ function updateEnemyAudio(dt) {
       if (!e.active || !!e.bat !== bat || e.mode === 'bite') continue;
       e.audioDelay ??= bat ? 0 : 3*Math.random() + (e.ambush ? 0 : 3*Math.random());
       e.audioDelay -= dt;
-      if (soundEnabled && e.audioDelay <= 0) nearest = Math.min(nearest,Math.hypot(e.x-state.player.x,e.y-state.player.y-FOOT_Y));
+      if (soundEnabled && e.audioDelay <= 0) nearest = Math.min(nearest,Math.hypot(e.x-state.player.x+BODY_X,e.y-state.player.y-FOOT_Y));
     }
     // Limit simultaneous voices of the same type in crowded rooms.
     const family = bat ? 'breath' : 'walker';
@@ -288,10 +257,7 @@ const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 ctx.imageSmoothingEnabled = false;
 
-const lightCanvas = document.createElement('canvas');
-lightCanvas.width = canvas.width;
-lightCanvas.height = canvas.height;
-const lctx = lightCanvas.getContext('2d');
+
 
 const keys = {};
 let justPressed = {};
@@ -363,59 +329,117 @@ const ALL_SPRITES = LEVEL_DATA.sprites.map(s =>
 ).sort((a, b) => (a.z - b.z) || (b.y - a.y));
 
 // Dynamic blockers matching UE4 BridgeBlocker, GraveyardBlocker, BossBlocker, FenceBP_2
+const EXIT_TENDRILS = [
+  ['BossBGTendrils_Spritesheet_Sprite_14',1992,-4824,[-0.08721,-0.99619,0.99609,-0.08720]],
+  ['BossBGTendrils_Spritesheet_Sprite_82',2198,-4886,[0.08721,-0.99619,-0.99619,-0.08721]]
+];
 const DYNAMIC_BLOCKERS = {
   bridge1: [1144.3, -2121.3, 1261.7, -2048.7],
   bridge2: [6097.7, -2533.7, 6200.3, -2452.3],
   boss:    [2060.0, -4920.0, 2192.0, -4876.0],
-  fence:   [3658, -36, 3671, 30],
+  fence:   [3676, -37, 3696, 30],
 };
 
 // Paper2D BodySetup convex triangles, projected from local X/Z into sprite pixels.
-const PIT_MESHES = {"14":[[[-24.72,-11.06],[-25.13,-23.91],[28.77,-24.18]],[[28.77,-24.18],[29.02,6.03],[16.32,29.54]],[[28.77,-24.18],[16.32,29.54],[-10.41,29.68]],[[28.77,-24.18],[-10.41,29.68],[-11.14,21.36]],[[28.77,-24.18],[-11.14,21.36],[-18.0,20.92]],[[-18.0,20.92],[-18.0,10.55],[-14.5,10.99]],[[28.77,-24.18],[-18.0,20.92],[-14.5,10.99]],[[28.77,-24.18],[-14.5,10.99],[-14.5,-10.18]],[[-24.72,-11.06],[28.77,-24.18],[-14.5,-10.18]]],"30":[[[2.58,25.82],[1.03,28.91],[-9.7,28.97]],[[2.58,25.82],[-9.7,28.97],[-11.97,19.01]],[[-11.97,19.01],[-17.87,16.95],[-17.93,-9.85]],[[-17.93,-9.85],[-20.7,-15.99],[-16.89,-25.61]],[[-11.97,19.01],[-17.93,-9.85],[-16.89,-25.61]],[[-11.97,19.01],[-16.89,-25.61],[11.95,-25.89]],[[11.95,-25.89],[21.91,-20.97],[21.28,-10.27]],[[11.95,-25.89],[21.28,-10.27],[7.01,-8.03]],[[11.95,-25.89],[7.01,-8.03],[-1.15,-0.09]],[[-11.97,19.01],[11.95,-25.89],[-1.15,-0.09]],[[-11.97,19.01],[-1.15,-0.09],[-1.17,19.07]],[[2.58,25.82],[-11.97,19.01],[-1.17,19.07]]],"31":[[[-18.34,-1.27],[-12.4,-4.21],[-2.76,-2.66]],[[-18.34,-1.27],[-2.76,-2.66],[20.68,-2.29]],[[-18.34,-1.27],[20.68,-2.29],[20.56,10.39]],[[-18.34,-1.27],[20.56,10.39],[14.3,11.98]],[[-18.34,-1.27],[14.3,11.98],[-7.91,11.49]],[[-18.34,-1.27],[-7.91,11.49],[-11.46,8.92]],[[-18.34,-1.27],[-11.46,8.92],[-18.47,7.92]]]};
+const PIT_MESHES = {"14":[[[-24.717163,-11.057018],[-25.133057,-23.90732],[28.772766,-24.177191]],[[28.772766,-24.177191],[29.020508,6.028046],[16.316223,29.538261]],[[28.772766,-24.177191],[16.316223,29.538261],[-10.406616,29.684288]],[[28.772766,-24.177191],[-10.406616,29.684288],[-11.136719,21.360798]],[[28.772766,-24.177191],[-11.136719,21.360798],[-17.999939,20.922722]],[[-17.999939,20.922722],[-17.999939,10.554859],[-14.4953,10.992935]],[[28.772766,-24.177191],[-17.999939,20.922722],[-14.4953,10.992935]],[[28.772766,-24.177191],[-14.4953,10.992935],[-14.4953,-10.180861]],[[-24.717163,-11.057018],[28.772766,-24.177191],[-14.4953,-10.180861]]],"30":[[[2.581055,25.824249],[1.030212,28.905739],[-9.703796,28.966957]],[[2.581055,25.824249],[-9.703796,28.966957],[-11.968262,19.007919]],[[-11.968262,19.007919],[-17.865417,16.948006],[-17.926636,-9.846107]],[[-17.926636,-9.846107],[-20.700378,-15.990547],[-16.888184,-25.614876]],[[-11.968262,19.007919],[-17.926636,-9.846107],[-16.888184,-25.614876]],[[-11.968262,19.007919],[-16.888184,-25.614876],[11.947571,-25.885544]],[[11.947571,-25.885544],[21.905518,-20.967682],[21.283081,-10.274651]],[[11.947571,-25.885544],[21.283081,-10.274651],[7.008118,-8.030205]],[[11.947571,-25.885544],[7.008118,-8.030205],[-1.15387,-0.091866]],[[-11.968262,19.007919],[11.947571,-25.885544],[-1.15387,-0.091866]],[[-11.968262,19.007919],[-1.15387,-0.091866],[-1.174133,19.070229]],[[2.581055,25.824249],[-11.968262,19.007919],[-1.174133,19.070229]]],"31":[[[-18.341003,-1.269836],[-12.401611,-4.214859],[-2.756958,-2.656296]],[[-18.341003,-1.269836],[-2.756958,-2.656296],[20.680481,-2.28817]],[[-18.341003,-1.269836],[20.680481,-2.28817],[20.5578,10.387527]],[[-18.341003,-1.269836],[20.5578,10.387527],[14.299622,11.98275]],[[-18.341003,-1.269836],[14.299622,11.98275],[-7.910767,11.491913]],[[-18.341003,-1.269836],[-7.910767,11.491913],[-11.463745,8.915024]],[[-18.341003,-1.269836],[-11.463745,8.915024],[-18.469299,7.915024]]]};
+// Player coordinates follow the flipbook pivot. UE movement, camera and
+// interactions use RootBox, while StandingCollision probes the floor.
+const BODY_X = 2.0989819, INTERACT_Y = 26.410053;
+const ROOT_RX = 10.544885, ROOT_RY = 3.917821;
+const FOOT_Y = INTERACT_Y + 2.9190216;
+// PIT.rdc: at X=1035.939 the lower lip stops RootBox at Y=33.281.
+// StandingCollision is a floor probe, not the box that blocks movement.
+const PIT_CONTACT_Y = ROOT_RY + 0.1;
+
+// Separating axes for a world-space triangle and an axis-aligned box.
+// Cache the projected intervals, including rotated and mirrored tiles.
 const PIT_TILES = ALL_SPRITES.filter(s =>
   /^Castle_TileSets_Sprite_(14|30|31)$/.test(s.s)).map(s => {
     const [a,b,c,d] = s.m;
-    const det = a*d - b*c;
-    return { x:s.x, y:s.y, inverse:[d/det,-b/det,-c/det,a/det],
-      triangles:PIT_MESHES[s.s.split('_').pop()] };
+    const mesh = PIT_MESHES[s.s.split('_').pop()];
+    const triangles = mesh.map(tri => {
+      const pts = tri.map(([u,v]) => [a*u+c*v, b*u+d*v]);
+      const axes = [[1,0],[0,1]];
+      pts.forEach(([x,y],i) => {
+        const [u,v] = pts[(i+1)%3];
+        axes.push([v-y,x-u]);
+      });
+      return axes.map(([nx,ny]) => {
+        const dots = pts.map(([x,y]) => x*nx+y*ny);
+        return [nx,ny,Math.min(...dots),Math.max(...dots)];
+      });
+    });
+    const bounds = [0,1].map(i => Math.max(...triangles.flatMap(t =>
+      [Math.abs(t[i][2]),Math.abs(t[i][3])])));
+    return {x:s.x,y:s.y,triangles,bounds};
   });
 
-// Foot contact is measured from the Paper2D pivot, not the centre of
-// the rectangular wall collider. Walking frames end at pixels 29–32.
-const FOOT_Y = 29;
-function overPit(x, y) {
+function overPit(x,y,rx=0,ry=0) {
   for (const tile of PIT_TILES) {
-    const dx = x - tile.x, dy = y - tile.y;
-    if (Math.abs(dx) > 90 || Math.abs(dy) > 90) continue;
-    const [a,b,c,d] = tile.inverse;
-    const u = a*dx + c*dy, v = b*dx + d*dy;
-    for (const [p,q,r] of tile.triangles) {
-      const ab = (q[0]-p[0])*(v-p[1]) - (q[1]-p[1])*(u-p[0]);
-      const bc = (r[0]-q[0])*(v-q[1]) - (r[1]-q[1])*(u-q[0]);
-      const ca = (p[0]-r[0])*(v-r[1]) - (p[1]-r[1])*(u-r[0]);
-      if ((ab >= 0 && bc >= 0 && ca >= 0) || (ab <= 0 && bc <= 0 && ca <= 0)) return true;
+    const dx=x-tile.x, dy=y-tile.y;
+    if (Math.abs(dx)>tile.bounds[0]+rx || Math.abs(dy)>tile.bounds[1]+ry) continue;
+    for (const axes of tile.triangles) {
+      if (axes.every(([nx,ny,lo,hi]) => {
+        const dot=dx*nx+dy*ny, radius=rx*Math.abs(nx)+ry*Math.abs(ny);
+        return dot+radius>=lo && dot-radius<=hi;
+      })) return true;
     }
   }
   return false;
 }
 
+const NON_GRAVE_TORCHES = LEVEL_DATA.torches.filter(t => t.graveIdx === undefined);
+const isOldTorchCollider = ([x0, y0, x1, y1]) => {
+  if (Math.abs((x1 - x0) - 26) > 2 || Math.abs((y1 - y0) - 26) > 2) return false;
+  const cx = (x0 + x1) * 0.5, cy = (y0 + y1) * 0.5;
+  return NON_GRAVE_TORCHES.some(t => Math.abs(cx - t.x) < 2 && Math.abs(cy - t.y) < 2);
+};
+// Act1 BlockingVolume114/115 are diagonal walls at the end of the
+// ambush corridor. Their enclosing squares cover the turns around the gate.
+const AMBUSH_CORNERS = [
+  { y: -131, slope: 1, halfLength: 77.446055 },
+  { y: 162, slope: -1, halfLength: 77.4461 }
+];
+function hitsAmbushCorner(x, y, rx, ry) {
+  const dx = x - 3809;
+  if (Math.abs(dx) > 82 + rx) return false;
+  for (const {y: cy, slope, halfLength} of AMBUSH_CORNERS) {
+    const dy = (y - cy) * slope;
+    const halfWidth = 38.263;
+    const reach = (halfLength + halfWidth) * Math.SQRT1_2;
+    if (Math.abs(dx) >= reach + rx || Math.abs(dy) >= reach + ry) continue;
+    // Project both boxes onto the two remaining axes of the rotated wall.
+    if (Math.abs(dx + dy) < halfLength * Math.SQRT2 + rx + ry &&
+        Math.abs(dx - dy) < halfWidth * Math.SQRT2 + rx + ry) return true;
+  }
+  return false;
+}
 const STATIC_BLOCKERS = [
-  // Discard the three approximate pit bounds next to the bedroom.
-  ...LEVEL_DATA.colliders.filter(([x,y]) => !((x === 910.1 && y === 65.1) ||
-    (x === 966.4 && y === -43.6) || (x === 1016.1 && y === -45.9))),
+  // Discard the three approximate pit bounds next to the bedroom and mis-centered torch boxes.
+  ...LEVEL_DATA.colliders.filter(c => !((c[0] === 3727.2 && (c[1] === -212.8 || c[1] === 80.2)) ||
+    (c[0] === 910.1 && c[1] === 65.1) ||
+    (c[0] === 966.4 && c[1] === -43.6) || (c[0] === 1016.1 && c[1] === -45.9)) && !isOldTorchCollider(c)),
+  // Exact UE4 TorchBP.Box world bounds (RelativeLocation (-1.286, 9.73, 0), Yaw=90)
+  ...NON_GRAVE_TORCHES.map(t => [t.x - 14.5, t.y - 3.6, t.x + 12.0, t.y + 23.0]),
+  // GraveBP base + torch colliders
   ...LEVEL_DATA.torches.filter(t => t.graveIdx !== undefined)
-    .map(t => [t.x - 24, t.y - 29, t.x + 24, t.y + 13]),
+    .map(t => [t.x - 22, t.y - 18, t.x + 22, t.y + 19]),
+  // Graveyard TreeBP_2 trunk capsule (world center ~ 5581.2, -2563.4)
+  [5556, -2582, 5606, -2558],
 ];
 
-function isBlocked(x, y, rx = 9, ryTop = -18, ryBot = 30) {
+function isBlocked(x, y, rx = ROOT_RX, ryTop = ROOT_RY - INTERACT_Y, ryBot = ROOT_RY + INTERACT_Y) {
+  const player = ryTop < 0;
+  if (player) x -= BODY_X;
   // The exported blocking volumes stop near the throne entrance. Continue
   // along the two rows of pit tiles and widen at the final platform.
   if (y < -3300) {
-    const left = y + 24 < -4920 ? 2018 : 2060;
-    const right = y + 24 < -4920 ? 2235 : 2182;
+    const left = y + INTERACT_Y < -4920 ? 2018 : 2060;
+    const right = y + INTERACT_Y < -4920 ? 2235 : 2182;
     if (x - rx < left || x + rx > right || y - ryTop < -5130) return true;
   }
-  if (ryTop < 0 && overPit(x, y + FOOT_Y)) return true;
+  if (player && overPit(x, y + INTERACT_Y, ROOT_RX, PIT_CONTACT_Y)) return true;
+  if (hitsAmbushCorner(x, y + (ryBot - ryTop) / 2, rx, (ryBot + ryTop) / 2)) return true;
   for (const c of STATIC_BLOCKERS) {
     if (x + rx > c[0] && x - rx < c[2] && y + ryBot > c[1] && y - ryTop < c[3]) return true;
   }
@@ -438,6 +462,23 @@ function isBlocked(x, y, rx = 9, ryTop = -18, ryBot = 30) {
   return false;
 }
 
+// Clip only the blocked axis to contact so sliding doesn't lose a frame
+// of movement or leave a different gap at different refresh rates.
+function moveAxis(p, axis, delta) {
+  if (!delta) return;
+  const start = p[axis];
+  p[axis] = start + delta;
+  if (!isBlocked(p.x,p.y)) return;
+  let free = 0, blocked = 1;
+  for (let i=0; i<10; ++i) {
+    const mid = (free+blocked)/2;
+    p[axis] = start + delta*mid;
+    if (isBlocked(p.x,p.y)) blocked=mid;
+    else free=mid;
+  }
+  p[axis] = start + delta*free;
+}
+
 function hasLineOfSight(x1, y1, x2, y2) {
   const dist = Math.hypot(x2 - x1, y2 - y1);
   const steps = Math.ceil(dist / 8);
@@ -448,17 +489,27 @@ function hasLineOfSight(x1, y1, x2, y2) {
   return true;
 }
 
-// Test the player's feet against the doorway, including south-facing exits.
+// Test the player's lower body against the doorway, including south-facing exits.
 function atDoor(p, side) {
-  return Math.hypot(p.x - side.x, p.y + 24 - side.y) < 56;
+  return Math.hypot(p.x - BODY_X - side.x, p.y + INTERACT_Y - side.y) < 52;
+}
+
+function insidePassage(p, side) {
+  const [, , nx, ny] = side.m;
+  const x = p.x - BODY_X - side.x, y = p.y + INTERACT_Y - side.y;
+  return Math.abs(x*nx + y*ny) < 36 && Math.abs(x*ny - y*nx) < 30;
 }
 
 function findSafeSpawnForDoorSide(side) {
   const [, , nx, ny] = side.m;
-  for (let distance = 80; distance <= 144; distance += 8) {
-    const x = side.x + nx * distance;
-    const y = side.y + ny * distance - 24;
-    if (!isBlocked(x, y)) return [x, y];
+  // Exact UE4 DoorBP DestinationTarget01/02 RelativeLocation = (0, 0, -49)
+  const x = side.x + BODY_X + nx * 49;
+  const y = side.y + ny * 49 - INTERACT_Y;
+  if (!isBlocked(x, y)) return [x, y];
+  for (let distance = 52; distance <= 120; distance += 4) {
+    const fx = side.x + BODY_X + nx * distance;
+    const fy = side.y + ny * distance - INTERACT_Y;
+    if (!isBlocked(fx, fy)) return [fx, fy];
   }
   return null;
 }
@@ -474,7 +525,8 @@ function resetGame() {
   }
   state = {
     screen: 'title',
-    hiddenActors: new Set(ALL_SPRITES.filter(s => s.hidden || s.a === 'BossBP_2').map(s => s.a)),
+    hiddenActors: new Set([...ALL_SPRITES.filter(s => s.hidden || s.a === 'BossBP_2').map(s => s.a),
+      ...EXIT_TENDRILS.map(([name]) => name)]),
     endingTime: 0,
     stairTrip: null,
     glitchTime: 0,
@@ -490,7 +542,7 @@ function resetGame() {
     stepDistance: 0,
     swing: 0.1,
     stairsCooldown: 0,
-    camZoom: 1.35,
+    camZoom: canvas.height * 5.6383896 / (2 * (1200 + 9.5)), // Bedroom RDC projection at floor height
     bridge1Open: false,
     bridge1Anim: 0,
     bridge2Open: false,
@@ -506,8 +558,8 @@ function resetGame() {
     graveSolved: false,
     oldManTalked: false,
     player: {
-      x: LEVEL_DATA.playerStart[0],
-      y: LEVEL_DATA.playerStart[1],
+      x: LEVEL_DATA.playerStart[0] + BODY_X,
+      y: LEVEL_DATA.playerStart[1] - INTERACT_Y,
       dir: 'd',
       hp: 3,
       maxHp: 3,
@@ -522,8 +574,8 @@ function resetGame() {
       animTime: 0,
       deathTime: 0,
       moving: false,
-      roomEntryX: LEVEL_DATA.playerStart[0],
-      roomEntryY: LEVEL_DATA.playerStart[1],
+      roomEntryX: LEVEL_DATA.playerStart[0] + BODY_X,
+      roomEntryY: LEVEL_DATA.playerStart[1] - INTERACT_Y,
     },
     doors: LEVEL_DATA.doors.map(d => ({
       ...d,
@@ -571,6 +623,7 @@ function resetGame() {
 function startGame() {
   justPressed = {};
   state.screen = 'playing';
+  state.time = 0;
   state.intro = 4;
   playLoop('title_bgm', false);
   playLoop('bgm', true);
@@ -617,10 +670,19 @@ function loop(ts) {
   requestAnimationFrame(loop);
 }
 
+const CHEST_INTERACT_DIST = 42;
+const TORCH_INTERACT_DIST = 42;
+function interactDist(p, obj) {
+  return Math.hypot(p.x - BODY_X - obj.x, (p.y + INTERACT_Y) - obj.y);
+}
 function canOpenChest(p, ch) {
-  if (ch.opened || Math.hypot(p.x - ch.x, p.y - ch.y) >= 64) return false;
+  if (ch.opened || interactDist(p, ch) >= CHEST_INTERACT_DIST) return false;
   // The key chest is inside the raised passage, behind its side walls.
-  return ch.name !== 'ChestBP3_8' || (p.x > ch.x + 20 && Math.abs(p.y + 24 - ch.y) < 36);
+  return ch.name !== 'ChestBP3_8' || (p.x - BODY_X > ch.x + 18 && Math.abs((p.y + INTERACT_Y) - ch.y) < 32);
+}
+function canLightTorch(p, t) {
+  if (t.lit || (state.bossDefeated && t.name === 'BossRoomTorch')) return false;
+  return interactDist(p, t) < TORCH_INTERACT_DIST;
 }
 
 // Act1 Timeline_0 drives both the graveyard spotlight and thunder.
@@ -682,7 +744,6 @@ function update(dt) {
   }
   if (state.bossDefeated) {
     updateEnding(dt);
-    return;
   }
   if (state.stairTrip) {
     updateStairs(dt);
@@ -737,15 +798,11 @@ function update(dt) {
     else p.dir = dy < 0 ? 'u' : 'd';
 
     const speed = 200; // PlayerPawn BeginPlay assigns BaseMovementSpeed.
-    const nx = p.x + dx * speed * dt;
-    const ny = p.y + dy * speed * dt;
     const oldX = p.x, oldY = p.y;
-    // Substep across narrow parts of the extracted collision meshes.
-    const steps = Math.max(1, Math.ceil(speed * dt / 3));
-    for (let i = 0; i < steps; i++) {
-      const x = p.x + (nx - oldX) / steps, y = p.y + (ny - oldY) / steps;
-      if (!isBlocked(x, p.y)) p.x = x;
-      if (!isBlocked(p.x, y)) p.y = y;
+    const steps = Math.max(1, Math.ceil(speed * dt));
+    for (let i=0; i<steps; ++i) {
+      moveAxis(p, 'x', dx * speed * dt / steps);
+      moveAxis(p, 'y', dy * speed * dt / steps);
     }
     p.animTime += dt;
 
@@ -763,15 +820,21 @@ function update(dt) {
   if (previousAnimation !== playerAnimation(p)) p.animTime = 0;
   state.swing += ((p.moving ? 1 : 0.1)-state.swing)*Math.min(1,dt*(p.moving ? 0.5 : 2));
   const socket = playerFrame(p);
-  const lx = p.x+(socket[7] ?? 0), ly = p.y+(socket[8] ?? -10)+10;
-  // LightsRoot uses VInterpTo at 3 while the lantern stays on its socket.
-  if (!p.light || Math.hypot(lx-p.light.x,ly-p.light.y)>180) p.light = {x:lx,y:ly};
-  p.light.x += (lx-p.light.x)*Math.min(1,dt*3);
-  p.light.y += (ly-p.light.y)*Math.min(1,dt*3);
+  // LightsRoot is attached to RootBox (1:1 world follow); VInterpTo(3) only smooths local hand-socket offset.
+  const targetOffX = socket[7] ?? 0;
+  // Narrow spot is about 32 units above the RootBox centre in the captures.
+  const targetOffY = (socket[8] ?? -10) + 1;
+  if (p.lightOffX === undefined) {
+    p.lightOffX = targetOffX;
+    p.lightOffY = targetOffY;
+  }
+  p.lightOffX += (targetOffX - p.lightOffX) * Math.min(1, dt * 3);
+  p.lightOffY += (targetOffY - p.lightOffY) * Math.min(1, dt * 3);
+  p.light = { x: p.x + p.lightOffX, y: p.y + p.lightOffY };
 
   // Act1 moves the fence into place on the return trip, then the
   // FenceTrigger overlap raises it and brings up all five enemies.
-  if (!state.longRoomTriggered && Math.abs(p.x - 3461) < 39 && Math.abs(p.y + 26) < 48 &&
+  if (!state.longRoomTriggered && Math.abs(p.x - BODY_X - 3461) < 39 && Math.abs(p.y + INTERACT_Y) < 48 &&
       state.chests.find(c => c.name === 'ChestBP3_8').opened) {
     state.longRoomTriggered = true;
   }
@@ -784,7 +847,7 @@ function update(dt) {
         if (torch) torch.on = false;
       }
     }
-    if (!state.fenceUp && Math.abs(p.x - 3751) < 43 && Math.abs(p.y + 29) < 38) {
+    if (!state.fenceUp && Math.abs(p.x - BODY_X - 3751) < 43 && Math.abs((p.y + INTERACT_Y) - (-5)) < 48) {
       state.fenceUp = true;
       for (const en of state.enemies) if (en.ambush) en.active = true;
     }
@@ -799,8 +862,8 @@ function update(dt) {
 
   // Action / Interact
   const actPressed = justPressed['Space'] || justPressed['KeyE'] || justPressed['KeyJ'] || justPressed['KeyZ'];
+  let interacted = false;
   if (actPressed) {
-    let interacted = false;
 
     // 1. Chests
     for (const ch of state.chests) {
@@ -829,11 +892,11 @@ function update(dt) {
 
     // 2. Unlit torches (exact UE4 Act1_C puzzle triggers)
     if (!interacted) {
-      const distance = t => Math.hypot(p.x - t.x, p.y - t.y);
-      const nearby = state.torches.filter(t => !t.lit && distance(t) < 72);
-      nearby.sort((a,b) => distance(a) - distance(b));
+      const nearby = state.torches.filter(t => canLightTorch(p, t));
+      nearby.sort((a,b) => interactDist(p, a) - interactDist(p, b));
       const t = nearby[0];
       if (t) {
+        interacted = true;
         // Check Graveyard ordered puzzle (0..5)
         if (t.graveIdx !== undefined) {
           if (t.graveIdx === state.graveStep) {
@@ -888,10 +951,8 @@ function update(dt) {
             playOgg('boss_reveal');
             playOgg('boss_voice');
             state.bossBlockerActive = true;
-            p.moving = false;
             state.bannerTimer = 0;
-            p.dir = 'u';
-            return;
+            for (const [name] of EXIT_TENDRILS) setActorVisible(name, true);
           }
         }
       }
@@ -900,7 +961,7 @@ function update(dt) {
 
   if (state.stairsCooldown > 0) state.stairsCooldown -= dt;
   else {
-    const index = STAIRS.findIndex(s => Math.hypot(p.x - s.x, p.y - s.y) < 46);
+    const index = STAIRS.findIndex(s => interactDist(p, s) < 46);
     if (index >= 0) {
       releaseBats();
       state.stairTrip = { time: 0, index, x: p.x, y: p.y, scale: 1 };
@@ -908,70 +969,67 @@ function update(dt) {
     }
   }
 
-  // Doors collision / transition
+  // Open stone passages trigger inside the doorway, clear of the 49-unit
+  // arrival point. Wooden and key-locked doors keep their action input.
   for (const dr of state.doors) {
     if (dr.cooldown > 0) dr.cooldown -= dt;
-    if (dr.sides.length === 0) continue;
-
-    for (let i = 0; i < dr.sides.length; i++) {
-      const s = dr.sides[i];
-      // DoorBP starts an attempt on overlap, once per entry.
-      if (!atDoor(p, s)) { s.touching = false; continue; }
-      if (!s.touching && dr.cooldown <= 0) {
-        s.touching = true;
-        if (dr.sides.length === 1 && !dr.open) {
-          dr.cooldown = 1.0;
-          playOgg(dr.stone ? 'door_locked' : 'lockedWood');
-          showBanner('The door is shut.');
-          continue;
-        }
+  }
+  {
+    let bestDoor = null, bestIdx = -1, bestDist = Infinity;
+    for (const dr of state.doors) {
+      if (dr.cooldown > 0 || dr.sides.length === 0) continue;
+      const walkThrough = dr.stone && dr.open && dr.sides.length === 2;
+      if (!walkThrough && (!actPressed || interacted)) continue;
+      for (let i = 0; i < dr.sides.length; i++) {
+        const s = dr.sides[i];
+        if (walkThrough ? !insidePassage(p, s) : !atDoor(p, s)) continue;
+        const d = Math.hypot(p.x - BODY_X - s.x, p.y + INTERACT_Y - s.y);
+        if (d < bestDist) { bestDist = d; bestDoor = dr; bestIdx = i; }
+      }
+    }
+    if (bestDoor) {
+      const dr = bestDoor;
+      if (dr.sides.length === 1 && !dr.open) {
+        dr.cooldown = 0.5;
+        playOgg(dr.stone ? 'door_locked' : 'lockedWood');
+        showBanner('The door is shut.');
+      } else if (!dr.open && dr.type === 'DoorType::NewEnumerator1' && !p.bossKey) {
+        dr.cooldown = 0.5;
+        playOgg(dr.stone ? 'door_locked' : 'lockedWood');
+        showBanner('This door appears to be locked.');
+      } else if (!dr.open && dr.type !== 'DoorType::NewEnumerator1' && dr.stone) {
+        dr.cooldown = 0.5;
+        playOgg(dr.stone ? 'door_locked' : 'lockedWood');
+        showBanner('The door is shut.');
+      } else if (!dr.open && dr.type !== 'DoorType::NewEnumerator1' && p.keys <= 0) {
+        dr.cooldown = 0.5;
+        playOgg(dr.stone ? 'door_locked' : 'lockedWood');
+        showBanner('This door appears to be locked.');
+      } else {
         if (!dr.open) {
-          if (dr.type === 'DoorType::NewEnumerator1') {
-            if (p.bossKey) {
-              dr.open = true;
-            } else {
-              dr.cooldown = 1.0;
-              playOgg(dr.stone ? 'door_locked' : 'lockedWood');
-              showBanner('This door appears to be locked.');
-              continue;
-            }
-          } else if (dr.stone) {
-            dr.cooldown = 1.0;
-            playOgg(dr.stone ? 'door_locked' : 'lockedWood');
-            showBanner('The door is shut.');
-            continue;
-          } else {
-            if (p.keys > 0) {
-              p.keys--;
-              dr.open = true;
-            } else {
-              dr.cooldown = 1.0;
-              playOgg(dr.stone ? 'door_locked' : 'lockedWood');
-              showBanner('This door appears to be locked.');
-              continue;
-            }
-          }
+          if (dr.type !== 'DoorType::NewEnumerator1') p.keys--;
+          dr.open = true;
         }
-
         if (dr.sides.length >= 2) {
-          const dest = dr.sides[i === 0 ? 1 : 0];
+          const dest = dr.sides[bestIdx === 0 ? 1 : 0];
           const spawn = findSafeSpawnForDoorSide(dest);
-          if (!spawn) continue;
-          const [tx, ty] = spawn;
-          dr.cooldown = 1.0;
-          p.moving = false;
-          if (!dr.stone) {
-            dr.opening = doorDuration(dr);
-            playOgg('wood');
+          if (spawn) {
+            const [tx, ty] = spawn;
+            dr.cooldown = 0.25;
+            p.moving = false;
+            if (!dr.stone) {
+              dr.opening = doorDuration(dr);
+              playOgg('wood');
+            }
+            state.pendingDoor = { door: dr, destination: { x: tx, y: ty } };
+            return;
           }
-          state.pendingDoor = {door: dr, destination: { x: tx, y: ty }};
-          return;
         }
       }
     }
   }
 
-  updateEnemies(dt);
+  if (!state.bossDefeated) updateEnemies(dt);
   if (state.screen === 'playing' && !state.bossDefeated) {
     playLoop('entry', Math.abs(p.x-2135)<516.989 && Math.abs(p.y+4230)<1278.116);
     updateEnemyAudio(dt);
@@ -1024,18 +1082,127 @@ function chooseGoal(e, x, y, radius) {
   }
 }
 
+function findChaseWaypoint(ex, ey, tx, ty) {
+  const CELL = 24;
+  const HALF = 480;
+  const minX = Math.floor(((ex + tx) * 0.5 - HALF) / CELL);
+  const maxX = Math.ceil(((ex + tx) * 0.5 + HALF) / CELL);
+  const minY = Math.floor(((ey + ty) * 0.5 - HALF) / CELL);
+  const maxY = Math.ceil(((ey + ty) * 0.5 + HALF) / CELL);
+  const cols = maxX - minX + 1;
+  const rows = maxY - minY + 1;
+
+  function toCell(wx, wy) {
+    return [
+      Math.max(0, Math.min(cols - 1, Math.round(wx / CELL) - minX)),
+      Math.max(0, Math.min(rows - 1, Math.round(wy / CELL) - minY))
+    ];
+  }
+  function cellCenter(cx, cy) {
+    return [(cx + minX) * CELL, (cy + minY) * CELL];
+  }
+
+  let [sx, sy] = toCell(ex, ey);
+  let [gx, gy] = toCell(tx, ty);
+  if (sx === gx && sy === gy) return { x: tx, y: ty };
+
+  const blocked = new Int8Array(cols * rows);
+  function isCellOpen(cx, cy) {
+    if (cx < 0 || cy < 0 || cx >= cols || cy >= rows) return false;
+    const k = cy * cols + cx;
+    if (blocked[k] === 0) {
+      const [wx, wy] = cellCenter(cx, cy);
+      blocked[k] = enemyBlocked(wx, wy) ? -1 : 1;
+    }
+    return blocked[k] === 1;
+  }
+
+  // Snap start/goal onto nearest open neighbor if cell center touches a collider edge
+  if (!isCellOpen(sx, sy)) {
+    for (const [ox, oy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]]) {
+      if (isCellOpen(sx + ox, sy + oy)) { sx += ox; sy += oy; break; }
+    }
+  }
+  if (!isCellOpen(gx, gy)) {
+    for (const [ox, oy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]]) {
+      if (isCellOpen(gx + ox, gy + oy)) { gx += ox; gy += oy; break; }
+    }
+  }
+  if (!isCellOpen(gx, gy)) return null;
+
+  const total = cols * rows;
+  const parent = new Int32Array(total).fill(-1);
+  const startIdx = sy * cols + sx;
+  const goalIdx = gy * cols + gx;
+  parent[startIdx] = startIdx;
+
+  const queue = [startIdx];
+  let qHead = 0;
+  let found = false;
+  const dirs = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]];
+
+  while (qHead < queue.length && qHead < 900) {
+    const cur = queue[qHead++];
+    if (cur === goalIdx) { found = true; break; }
+    const cx = cur % cols;
+    const cy = (cur / cols) | 0;
+    for (const [dx, dy] of dirs) {
+      const nx = cx + dx, ny = cy + dy;
+      if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue;
+      const nIdx = ny * cols + nx;
+      if (parent[nIdx] !== -1) continue;
+      if (!isCellOpen(nx, ny)) continue;
+      // Avoid diagonal corner-cutting across blocked cells
+      if (dx !== 0 && dy !== 0 && (!isCellOpen(cx + dx, cy) || !isCellOpen(cx, cy + dy))) continue;
+      parent[nIdx] = cur;
+      queue.push(nIdx);
+    }
+  }
+  if (!found) return null;
+
+  // Walk back from goal to pick the furthest direct-LOS waypoint, or the immediate step
+  const chain = [];
+  let trace = goalIdx;
+  while (trace !== startIdx) {
+    const [wx, wy] = cellCenter(trace % cols, (trace / cols) | 0);
+    chain.push({ x: wx, y: wy });
+    trace = parent[trace];
+  }
+  for (let i = 0; i < chain.length; i++) {
+    if (hasLineOfSight(ex, ey, chain[i].x, chain[i].y)) return chain[i];
+  }
+  return chain[chain.length - 1] || { x: tx, y: ty };
+}
+
 function moveEnemy(e, x, y, speed, dt) {
-  const dx = x-e.x, dy = y-e.y;
-  const distance = Math.hypot(dx,dy);
+  let dx = x - e.x, dy = y - e.y;
+  const distance = Math.hypot(dx, dy);
   if (distance < 3) { e.goal = null; return; }
-  const step = Math.min(dt*speed / distance, 1);
-  const nx = e.x + dx*step, ny = e.y + dy*step;
+  // Light crowd separation so chasing walkers spread around corridors instead of clumping
+  if (!e.bat && e.mode === 'chase') {
+    let sx = 0, sy = 0;
+    for (const other of state.enemies) {
+      if (other === e || !other.active || other.bat) continue;
+      const odx = e.x - other.x, ody = e.y - other.y;
+      const od = Math.hypot(odx, ody);
+      if (od > 0.5 && od < 26) {
+        const push = (26 - od) / 26;
+        sx += (odx / od) * push;
+        sy += (ody / od) * push;
+      }
+    }
+    dx += sx * 22;
+    dy += sy * 22;
+  }
+  const moveDist = Math.hypot(dx, dy) || distance;
+  const step = Math.min(dt * speed / moveDist, 1);
+  const nx = e.x + dx * step, ny = e.y + dy * step;
   if (Math.abs(dx) > 1) e.face = dx < 0 ? 'l' : 'r';
   const dir = Math.abs(dx) > Math.abs(dy) ? e.face : dy < 0 ? 'u' : 'd';
   setMode(e, e.mode, e.bat ? e.face : dir);
   const oldX = e.x, oldY = e.y;
-  if (!enemyBlocked(nx,e.y)) e.x = nx;
-  if (!enemyBlocked(e.x,ny)) e.y = ny;
+  if (!enemyBlocked(nx, e.y)) e.x = nx;
+  if (!enemyBlocked(e.x, ny)) e.y = ny;
   if (e.x === oldX && e.y === oldY) e.goal = null;
 }
 
@@ -1059,68 +1226,96 @@ function updateBat(e, dt, x, y, distance, visible) {
   if (visible && distance <= 100 && e.cooldown === 0) {
     setMode(e, 'chase');
     e.goal = null;
-    moveEnemy(e,x,y,50,dt);
+    moveEnemy(e, x, y, 50, dt);
   } else {
     setMode(e, 'roam');
-    if (!e.goal || e.goalTime <= 0) chooseGoal(e,e.homeX,e.homeY,105);
-    if (e.goal) moveEnemy(e,e.goal.x,e.goal.y,50,dt);
+    if (!e.goal || e.goalTime <= 0) chooseGoal(e, e.homeX, e.homeY, 105);
+    if (e.goal) moveEnemy(e, e.goal.x, e.goal.y, 50, dt);
   }
 }
 
 // EnemyChaseSpeed is a cubic curve with keys at 0, 300 and 600.
 function chaseSpeed(d) {
-  const t = Math.min(1, (d < 300 ? d : d-300)/300);
-  const blend = t*t*(3-2*t);
-  return d < 300 ? 75 + 100*blend + 87.5*t*t*(t-1)
-                 : 175 + 75*blend + 87.5*t*(1-t)*(1-t);
+  const t = Math.min(1, (d < 300 ? d : d - 300) / 300);
+  const blend = t * t * (3 - 2 * t);
+  return d < 300 ? 75 + 100 * blend + 87.5 * t * t * (t - 1)
+                 : 175 + 75 * blend + 87.5 * t * (1 - t) * (1 - t);
 }
 
-function updateWalker(e, dt, x, y, distance, visible) {
-  const dx = x-e.x, dy = y-e.y;
+function updateWalker(e, dt, x, y, distance, hasLos, chaseDist) {
+  const dx = x - e.x, dy = y - e.y;
   if (e.mode === 'attack') {
-    const anim = ANIMS['eb_attack_'+e.dir];
+    const anim = ANIMS['eb_attack_' + e.dir];
     const frame = e.animTime * anim.fps;
     if (frame >= 5 && !e.hitChecked) {
       e.hitChecked = true;
-      if (visible && distance < 53) damagePlayer(1);
+      if (hasLos && distance < 53) damagePlayer(1);
     }
-    if (frame >= anim.frames.length) setMode(e,'idle');
+    if (frame >= anim.frames.length) setMode(e, 'idle');
     return;
   }
-  if (visible && Math.abs(dx) < 24 && Math.abs(dy) < 36) {
+  if (hasLos && Math.abs(dx) < 24 && Math.abs(dy) < 36) {
     const dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'l' : 'r') : (dy < 0 ? 'u' : 'd');
-    setMode(e,'attack',dir);
+    setMode(e, 'attack', dir);
     playOgg('attack');
     e.hitChecked = false;
     return;
   }
-  if (visible && distance <= e.chase) {
-    setMode(e,'chase');
-    e.goal = null;
-    moveEnemy(e,x,y,chaseSpeed(distance),dt);
-  } else if (e.canSearch && distance < 540) {
+  if (distance <= chaseDist) {
+    if (hasLos) {
+      e.pathTarget = null;
+      setMode(e, 'chase');
+      e.goal = null;
+      moveEnemy(e, x, y, chaseSpeed(distance), dt);
+      return;
+    }
+    const needRefresh = !e.pathTarget || e.pathTimer <= 0 || Math.hypot(e.pathTarget.x - e.x, e.pathTarget.y - e.y) < 16;
+    if (needRefresh) {
+      e.pathTarget = findChaseWaypoint(e.x, e.y, x, y);
+      e.pathTimer = 0.25;
+    }
+    if (e.pathTarget) {
+      setMode(e, 'chase');
+      e.goal = null;
+      moveEnemy(e, e.pathTarget.x, e.pathTarget.y, chaseSpeed(distance), dt);
+      return;
+    }
+  }
+  if (e.canSearch && distance < 540) {
     // Only the five large-room walkers have CanSearch enabled.
-    setMode(e,'search');
-    if (!e.goal || e.goalTime <= 0) chooseGoal(e,x,y,300);
-    if (e.goal) moveEnemy(e,e.goal.x,e.goal.y,chaseSpeed(distance),dt);
+    setMode(e, 'search');
+    if (!e.goal || e.goalTime <= 0) chooseGoal(e, x, y, 300);
+    if (e.goal) moveEnemy(e, e.goal.x, e.goal.y, chaseSpeed(distance), dt);
   } else {
-    setMode(e,'idle');
+    e.pathTarget = null;
+    setMode(e, 'idle');
   }
 }
 
 function updateEnemies(dt) {
   const p = state.player;
-  const x = p.x, y = p.y + FOOT_Y;
+  const x = p.x - BODY_X, y = p.y + FOOT_Y;
   for (const e of state.enemies) {
     if (!e.active || state.screen !== 'playing') continue;
-    e.cooldown = Math.max(0,e.cooldown-dt);
+    e.cooldown = Math.max(0, e.cooldown - dt);
     e.goalTime -= dt;
+    e.pathTimer = Math.max(0, (e.pathTimer || 0) - dt);
     e.animTime += dt;
-    const d = Math.hypot(x-e.x, y-e.y);
-    if (d > 560 && e.mode !== 'attack') { setMode(e,'idle'); continue; }
-    const visible = d <= (e.bat ? 100 : e.chase) && hasLineOfSight(e.x,e.y,x,y);
-    if (e.bat) updateBat(e,dt,x,y,d,visible);
-    else updateWalker(e,dt,x,y,d,visible);
+    const d = Math.hypot(x - e.x, y - e.y);
+    const maxActiveDist = e.bat ? 560 : 820;
+    if (d > maxActiveDist && e.mode !== 'attack') {
+      e.pathTarget = null;
+      setMode(e, 'idle');
+      continue;
+    }
+    if (e.bat) {
+      const visible = d <= 100 && hasLineOfSight(e.x, e.y, x, y);
+      updateBat(e, dt, x, y, d, visible);
+    } else {
+      const chaseDist = e.ambush ? 740 : Math.max(e.chase, 300);
+      const hasLos = d <= chaseDist && hasLineOfSight(e.x, e.y, x, y);
+      updateWalker(e, dt, x, y, d, hasLos, chaseDist);
+    }
   }
 }
 
@@ -1134,12 +1329,13 @@ function updateStairs(dt) {
   p.moving = true;
   p.animTime += dt;
   trip.scale = exiting ? 0.8 + 0.2*t : 1 - 0.1*t;
-  p.x = exiting ? stair.x : trip.x + (stair.x - trip.x)*t;
-  p.y = exiting ? stair.y + 64*t : trip.y + (stair.y - trip.y)*t;
+  const sx = stair.x + BODY_X, sy = stair.y - INTERACT_Y;
+  p.x = exiting ? sx : trip.x + (sx - trip.x)*t;
+  p.y = exiting ? sy + 64*t : trip.y + (sy - trip.y)*t;
   state.fade = Math.max(0, 1 - Math.abs(trip.time - 0.5) / 0.4);
   if (trip.time >= 1) {
-    p.x = p.roomEntryX = stair.x;
-    p.y = p.roomEntryY = stair.y + 64;
+    p.x = p.roomEntryX = sx;
+    p.y = p.roomEntryY = sy + 64;
     state.stairTrip = null;
     // A held upward input must not send her right back up the stairs.
     keys.KeyW = keys.ArrowUp = false;
@@ -1184,7 +1380,18 @@ function updateEnding(dt) {
   if (state.endingTime >= GRAB_AT + 5) triggerWin();
 }
 
-function drawBoss() {
+// Paper2D baked source rectangles and offsets from the sprite pivot.
+const BOSS_QUADS = {"BossBG_FB":[[49,63,549,605,-275,-303],[689,63,549,605,-275,-303],[1327,63,551,605,-276,-303],[1969,63,549,605,-275,-303],[2608,63,549,606,-275,-303],[3249,63,549,605,-275,-303],[3889,63,549,605,-275,-303],[4525,63,553,605,-277,-303],[5169,63,549,605,-275,-303],[5809,63,549,605,-275,-303],[6449,63,549,605,-275,-303],[7089,63,549,605,-275,-303],[7729,63,549,605,-275,-303]],"Boss_Idle_FB":[[19,45,291,275,-146,-138],[348,42,291,278,-146,-139],[677,45,291,275,-146,-138],[1006,48,291,272,-146,-136]],"Boss_Tendrils_FB":[[23,52,335,329,-169,-170],[404,50,340,338,-172,-172],[786,49,346,341,-174,-173],[1170,47,346,345,-174,-175],[1554,47,346,345,-174,-175],[1938,47,346,345,-174,-175],[2322,47,347,345,-174,-175]]};
+const EXIT_QUAD = [49, 175, 172, 485, -64, -174]; // BossBGTendrils_Spritesheet_Sprite_13
+function drawBossQuad(c,image,quad,x,y,m) {
+  const [u,v,w,h,left,top]=quad;
+  c.save();
+  c.translate(x,y);
+  c.transform(...m,0,0);
+  c.drawImage(image,u,v,w,h,left,top,w,h);
+  c.restore();
+}
+function drawBoss(c=ctx) {
   const time = state.endingTime;
   for (const s of BOSS_SPRITES) {
     if (s.s === 'Tendril_Rise_FB') continue;
@@ -1192,17 +1399,24 @@ function drawBoss() {
     const fps = spread ? 5 : s.s === 'Boss_Idle_FB' ? 4 : 15;
     const anim = ENV_ANIMS[s.s];
     const frame = spread ? Math.min(anim.frames.length - 1, Math.max(0, time - SPREAD_AT) * fps) : time * fps;
-    drawSprite(s.s, s.x, s.y, s.m, Math.min(1, time * 2), frame / anim.fps);
+    const quads = BOSS_QUADS[s.s];
+    c.save();
+    c.globalAlpha *= Math.min(1,time*2);
+    drawBossQuad(c,images[anim.frames[0][0]],quads[Math.floor(frame)%quads.length],s.x,s.y,s.m);
+    c.restore();
+  }
+  for (const [name,x,y,m] of EXIT_TENDRILS) {
+    if (!state.hiddenActors.has(name)) drawBossQuad(c,images['BossBGTendrils_Spritesheet.png'],EXIT_QUAD,x,y,m);
   }
 }
 
-function drawGrabbingTentacles() {
+function drawGrabbingTentacles(targetCtx=ctx) {
   const elapsed = state.endingTime - GRAB_AT;
   if (elapsed < 0) return;
   const anim = ENV_ANIMS.Tendril_Rise_FB;
   const frame = Math.min(anim.frames.length - 1, elapsed * 6);
   for (const s of BOSS_SPRITES) {
-    if (s.s === 'Tendril_Rise_FB') drawSprite(s.s, s.x, s.y, s.m, 1, frame / anim.fps);
+    if (s.s === 'Tendril_Rise_FB') drawSprite(s.s, s.x, s.y, s.m, 1, frame / anim.fps, targetCtx);
   }
 }
 
@@ -1215,12 +1429,12 @@ function drawBossMessage() {
   ctx.drawImage(images['Phrase2.png'], 160, 462, 480, 48);
 }
 
-// GlitchMat_PostProcess_Inst scalar overrides. Channel offsets are in UV space.
-const glitchLayer = document.createElement('canvas');
-glitchLayer.width = canvas.width;
-glitchLayer.height = canvas.height;
-const channelCtx = glitchLayer.getContext('2d');
-const channels = [['#f00',0.01],['#0f0',-0.05],['#00f',0]];
+// The actor mask is also used for the rain plane.
+const emissionCanvas = document.createElement('canvas');
+emissionCanvas.width = canvas.width;
+emissionCanvas.height = canvas.height;
+const emissionCtx = emissionCanvas.getContext('2d');
+
 function glitchSettings() {
   if (state.endingTime > MESSAGE_AT) {
     return [20,50,sampleTrack(TRACKS.boss,state.endingTime-MESSAGE_AT)];
@@ -1234,50 +1448,37 @@ function glitchSettings() {
   return [500-495*amount,1000-900*amount,amount];
 }
 
-function postProcess() {
-  const [lo,hi,amount] = glitchSettings();
-  if (amount <= 0) return;
-  const w = canvas.width, h = canvas.height;
-  const ending = state.endingTime > MESSAGE_AT;
-  const cols = Math.round(lo+Math.random()*(hi-lo)), rows = Math.round(cols*h/w);
-  // Approximate the cooked shader's pixel sampling and channel recombination.
-  // Keep the intermediate raster separate from the full-resolution source.
-  lctx.imageSmoothingEnabled = false;
-  lctx.drawImage(canvas,0,0,cols,rows);
-  ctx.save();
-  ctx.imageSmoothingEnabled = false;
-  ctx.fillStyle = '#000';
-  ctx.globalAlpha = Math.min(1,amount);
-  ctx.fillRect(0,0,w,h);
-  ctx.globalCompositeOperation = 'lighter';
-  const displacement = 0.5+0.5*Math.sin(state.time*29);
-  for (const [mask,shift] of channels) {
-    channelCtx.globalCompositeOperation = 'copy';
-    channelCtx.drawImage(lightCanvas,0,0,cols,rows,0,0,cols,rows);
-    channelCtx.globalCompositeOperation = 'multiply';
-    channelCtx.fillStyle = mask;
-    channelCtx.fillRect(0,0,cols,rows);
-    const offset = Math.round(shift*w*displacement*amount);
-    ctx.drawImage(glitchLayer,0,0,cols,rows,offset,0,w,h);
-    if (offset) ctx.drawImage(glitchLayer,0,0,cols,rows,offset-Math.sign(offset)*w,0,w,h);
+// CB1[142].z is game time. CB2 holds Switch, MinPixelate, MaxPixelate.
+function glitchUniforms() {
+  const [lo,hi,amount]=glitchSettings();
+  const t=state.time;
+  const shift=Math.max(0,0.5*(Math.cos(6.283185*t)+Math.sin(12.566371*t)));
+  const cells=Math.max(1,Math.floor(hi+shift*(lo-hi)));
+  const blend=Math.cos(62.831856*t)+Math.sin(20.943951*t);
+  return [shift,cells,blend,amount];
+}
+
+function postProcessCPU(){
+  const [shift,cells,blend,amount]=glitchUniforms();
+  if(amount<=0) return;
+  const w=canvas.width,h=canvas.height;
+  const a=ctx.getImageData(0,0,w,h).data;
+  const out=ctx.createImageData(w,h),b=out.data;
+  const offsets=[0.01*shift,-0.05*shift,0];
+  const sample=(u,v)=>4*(Math.min(h-1,Math.max(0,Math.floor(v*h)))*w+Math.min(w-1,Math.max(0,Math.floor(u*w))));
+  for(let y=0;y<h;y++){
+    const v=(y+0.5)/h;
+    for(let x=0;x<w;x++){
+      const u=(x+0.5)/w,i=4*(y*w+x);
+      const block=sample(Math.floor(u*cells)/cells,Math.floor(v*cells)/cells);
+      for(let k=0;k<3;k++){
+        const color=a[sample(u+offsets[k],v+offsets[k])+k], pixel=a[block+k];
+        b[i+k]=a[i+k]+amount*(pixel+blend*(color-pixel)-a[i+k]);
+      }
+      b[i+3]=255;
+    }
   }
-  ctx.restore();
-  if (!ending) return;
-  lctx.drawImage(canvas,0,0);
-  ctx.save();
-  const wave = amount*amount*14;
-  ctx.fillStyle = '#090111';
-  ctx.fillRect(0,0,w,h);
-  for (let y=0; y<h; y+=4) {
-    const offset = wave*(Math.sin(y*0.047+state.time*12)+0.38*Math.sin(y*0.12-state.time*22));
-    ctx.drawImage(lightCanvas,0,y,w,4,Math.round(offset),y,w,4);
-  }
-  if (amount>0.12) {
-    lctx.drawImage(canvas,0,0);
-    ctx.filter = 'blur('+Math.min(15,amount*amount*3.1)+'px)';
-    ctx.drawImage(lightCanvas,0,0);
-  }
-  ctx.restore();
+  ctx.putImageData(out,0,0);
 }
 
 function triggerWin() {
@@ -1287,19 +1488,19 @@ function triggerWin() {
 }
 
 // ---- Drawing Helpers ----
-function drawSprite(spriteName, x, y, m = [1,0,0,1], alpha = 1, animTime = state.time) {
+function drawSprite(spriteName, x, y, m = [1,0,0,1], alpha = 1, animTime = state.time, targetCtx = ctx) {
   const ea = ENV_ANIMS[spriteName];
   if (ea && ea.frames.length > 0) {
     const idx = Math.floor(animTime * ea.fps) % ea.frames.length;
     const [texName, sx, sy, sw, sh] = ea.frames[idx];
     const img = images[texName];
     if (!img) return;
-    ctx.save();
-    ctx.globalAlpha *= alpha;
-    ctx.translate(x, y);
-    ctx.transform(m[0], m[1], m[2], m[3], 0, 0);
-    ctx.drawImage(img, sx, sy, sw, sh, -sw / 2, -sh / 2, sw, sh);
-    ctx.restore();
+    targetCtx.save();
+    targetCtx.globalAlpha *= alpha;
+    targetCtx.translate(x, y);
+    targetCtx.transform(m[0], m[1], m[2], m[3], 0, 0);
+    targetCtx.drawImage(img, sx, sy, sw, sh, -sw / 2, -sh / 2, sw, sh);
+    targetCtx.restore();
     return;
   }
 
@@ -1308,27 +1509,27 @@ function drawSprite(spriteName, x, y, m = [1,0,0,1], alpha = 1, animTime = state
   const img = images[sd[0]];
   if (!img) return;
   const [_, sx, sy, sw, sh] = sd;
-  ctx.save();
-  ctx.globalAlpha *= alpha;
-  ctx.translate(x, y);
-  ctx.transform(m[0], m[1], m[2], m[3], 0, 0);
-  ctx.drawImage(img, sx, sy, sw, sh, -sw / 2, -sh / 2, sw, sh);
-  ctx.restore();
+  targetCtx.save();
+  targetCtx.globalAlpha *= alpha;
+  targetCtx.translate(x, y);
+  targetCtx.transform(m[0], m[1], m[2], m[3], 0, 0);
+  targetCtx.drawImage(img, sx, sy, sw, sh, -sw / 2, -sh / 2, sw, sh);
+  targetCtx.restore();
 }
 
-function drawAnim(animKey, animTime, x, y, scale = 1, flipX = false, flipY = false, alpha = 1) {
+function drawAnim(animKey, animTime, x, y, scale = 1, flipX = false, flipY = false, alpha = 1, targetCtx = ctx) {
   const anim = ANIMS[animKey];
   if (!anim || anim.frames.length === 0) return;
   const idx = Math.floor(animTime * anim.fps) % anim.frames.length;
   const [texName, sx, sy, sw, sh, ox = -sw/2, oy = -sh/2] = anim.frames[idx];
   const img = images[texName];
   if (!img) return;
-  ctx.save();
-  ctx.globalAlpha *= alpha;
-  ctx.translate(x, y);
-  ctx.scale(flipX ? -scale : scale, flipY ? -scale : scale);
-  ctx.drawImage(img, sx, sy, sw, sh, ox, oy, sw, sh);
-  ctx.restore();
+  targetCtx.save();
+  targetCtx.globalAlpha *= alpha;
+  targetCtx.translate(x, y);
+  targetCtx.scale(flipX ? -scale : scale, flipY ? -scale : scale);
+  targetCtx.drawImage(img, sx, sy, sw, sh, ox, oy, sw, sh);
+  targetCtx.restore();
 }
 
 function doorDuration(door) {
@@ -1369,72 +1570,332 @@ function drawDoor(door, side) {
   ctx.restore();
 }
 
-// Z orders the tile art. Only objects standing on the floor participate
-// in depth sorting with the actors. Doorways, rugs and stairs remain below.
+// Z orders the tile art. Only upright objects standing on the floor participate
+// in depth sorting with actors; foreground furniture/masks render above actors.
+const FOREGROUND_FURNITURE = new Set([
+  'Castle_TileSets_Sprite_15',
+  'Castle_TileSets_Sprite_38',
+  'Castle_TileSets_Sprite_61',
+  'Castle_TileSets_Sprite_62',
+]);
+function isForegroundSprite(s) {
+  if (FOREGROUND_FURNITURE.has(s.s)) return true; // Bedroom table & chairs (UE4 z = +2.0)
+  if (s.s === 'WallTorch_64x64_Sprite' && s.z > 0) return true; // South-wall torches (UE4 z = +4.0)
+  if (s.s === 'Castle_TileSets_Sprite_10' && s.z >= 4) return true; // Overhead wall masks
+  if (s.s === 'Courtyard_Tileset_Sprite_0' && s.z >= 10) return true; // Graveyard south bushes
+  return false;
+}
 function depthAnchor(s) {
-  if (s.s.startsWith('GraveTileSet2') && s.s !== 'GraveTileSet2_Sprite_2') return s.y + 28;
-  if (s.s === 'Tree2_Sprite') return s.y + 85;
-  if (s.s === 'Courtyard_Tileset_Sprite_0') return s.y + 20;
+  // Fallen GraveTileSet2_Sprite_8 and mound _2 are at z = -5, so keep them on the ground.
+  if (s.s.startsWith('GraveTileSet2') && s.z >= 0) {
+    const sd = SPRITE_DB[s.s];
+    return s.y + (sd ? sd[4] * 0.5 : 16);
+  }
+  if (s.s === 'Tree2_Sprite') return s.y + 94;
+  if (s.s === 'FloorTorch_64x64_Sprite') return s.y + 18;
   return null;
 }
 
-// ---- Offscreen 3D UE4 SpotLight Lightmap ----
-const LM_W = 160, LM_H = 120;
+// ---- WebGL2 UE4 Deferred PBR + AA_MainMat + ACES Filmic Lighting ----
+const MAX_UE4_LIGHTS = 48;
+const LM_W = 200, LM_H = 150;
 const lmCanvas = document.createElement('canvas');
 lmCanvas.width = LM_W;
 lmCanvas.height = LM_H;
 const lmCtx = lmCanvas.getContext('2d');
 const lmImg = lmCtx.createImageData(LM_W, LM_H);
 
-// Sample the lattice directly from the two panes painted into the room.
-// A cached projection spreads and softens the pattern below the sill.
-const bedroom = ALL_SPRITES.find(s => s.s === 'BedRoom_641x512_Sprite');
-const windows = [215,432].map(u => ({u, x:bedroom.x-320.5+u, y:bedroom.y-256+64}));
-function windowProjection(pane) {
-  if (pane.cache) return pane.cache;
-  const map = document.createElement('canvas');
-  map.width = 200;
-  map.height = 220;
-  const c = map.getContext('2d');
-  const texture = images['BedRoom_641x512.png'];
-  c.drawImage(texture,pane.u-8,51,16,26,0,0,16,26);
-  const glass = c.getImageData(0,0,16,26).data;
-  const raster = c.createImageData(200,220);
-  for (let y=0;y<220;y++) {
-    const dy = y-40;
-    for (let x=0;x<200;x++) {
-      const dx = x-100;
-      const halo = Math.exp(-((dx/16)**2 + (dy/21)**2));
-      const f = Math.max(0,(dy-10)/156);
-      const u = dx/(11+36*f);
-      const v = f*26;
-      const col = Math.max(0,Math.min(15,Math.floor(8+u*8)));
-      const row = Math.min(25, Math.floor(v));
-      const sample = glass[(row*16+col)*4+2]/255;
-      const edge = Math.exp(-1.65*u*u);
-      const spill = Math.min(1,f*10)*Math.exp(-2.8*f*f)*edge*(0.24+sample*1.35);
-      const glow = 0.55*halo + 0.46*spill;
-      const i = (200*y+x)*4;
-      raster.data[i]=93*glow;
-      raster.data[i+1]=164*glow;
-      raster.data[i+2]=239*glow;
-      raster.data[i+3]=255;
+function fColorLin(r, g, b) {
+  return [Math.pow(r / 255, 2.2), Math.pow(g / 255, 2.2), Math.pow(b / 255, 2.2)];
+}
+const LIN_NARROW_COL = fColorLin(255, 180, 9);
+const LIN_WIDE_COL = fColorLin(255, 192, 0);
+const LIN_WIN_COL = fColorLin(148, 208, 255);
+const LIN_FL_TORCH_COL = fColorLin(255, 204, 91);
+const LIN_WT_OUTER_COL = fColorLin(255, 214, 153);
+const LIN_WT_INNER_COL = fColorLin(255, 187, 0);
+
+const glCanvas = document.createElement('canvas');
+glCanvas.width = canvas.width;
+glCanvas.height = canvas.height;
+const gl = glCanvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, preserveDrawingBuffer: true });
+let ue4GL = null;
+
+if (gl) {
+  const vsSrc = `#version 300 es
+layout(location=0) in vec2 aPos;
+out vec2 vUv;
+void main() {
+  vUv = vec2(aPos.x * 0.5 + 0.5, 0.5 - aPos.y * 0.5);
+  gl_Position = vec4(aPos, 0.0, 1.0);
+}`;
+  const fsSrc = `#version 300 es
+precision highp float;
+in vec2 vUv;
+uniform sampler2D uAlbedo, uEmission;
+uniform float uRange;
+uniform vec4 uCam;
+uniform float uExposure;
+uniform vec3 uFlash;
+uniform int uNumLights;
+uniform vec4 uLightPos[${MAX_UE4_LIGHTS}];
+uniform vec4 uLightDir[${MAX_UE4_LIGHTS}];
+uniform vec4 uLightCone[${MAX_UE4_LIGHTS}];
+uniform vec3 uLightCol[${MAX_UE4_LIGHTS}];
+out vec4 fragColor;
+
+void main() {
+  vec3 srgb = texture(uAlbedo, vUv).rgb;
+  vec3 albedo = pow(max(srgb, 0.0), vec3(2.2));
+  float wx = uCam.x + vUv.x * uCam.z;
+  float wy = uCam.y + vUv.y * uCam.w;
+  float wz = -9.5;
+  // Exact compiled material normals: DefaultLitSpriteMaterial (0,0,1) on BedRoom_641x512_Sprite_10,
+  // AA_MainMat normalize(0.5*T + 0.5*B + 1.0*N) everywhere else.
+  bool inBedroom = (wx >= -330.0 && wx <= 320.0 && wy >= -260.0 && wy <= 265.0);
+  vec3 N = inBedroom ? vec3(0.0, 0.0, 1.0) : vec3(-0.40824829, -0.40824829, 0.81649658);
+  const float INV_PI = 0.318309886;
+  // Roughness = 1.0, Metallic = 0.0, F0 = 0.04 -> GGX sp ≈ 0.0032
+  vec3 surface = albedo * INV_PI + vec3(0.0032);
+  vec3 hdr = uFlash * surface;
+  for (int i = 0; i < ${MAX_UE4_LIGHTS}; i++) {
+    if (i >= uNumLights) break;
+    vec4 lp = uLightPos[i];
+    vec3 toL = vec3(lp.x - wx, lp.y - wy, lp.z - wz);
+    float d2 = dot(toL, toL);
+    vec4 lc = uLightCone[i];
+    float r2 = d2 * lc.z;
+    if (r2 >= 1.0) continue;
+    float d = sqrt(max(d2, 1e-4));
+    vec3 L = toL / d;
+    float NoL = dot(L, N);
+    if (NoL <= 0.0) continue;
+    vec4 ld = uLightDir[i];
+    float cosT = -dot(L, ld.xyz);
+    if (cosT <= lc.y) continue;
+    float spot = clamp((cosT - lc.y) / max(1e-4, lc.x - lc.y), 0.0, 1.0);
+    spot *= spot;
+    float rm = max(0.0, 1.0 - r2 * r2);
+    rm *= rm;
+    float E = ld.w * (10000.0 / (d2 + 1.0)) * rm * spot * NoL;
+    vec3 lit = E * uLightCol[i] * surface;
+    // Preserve warm detail in saturated reds under the narrow lamp.
+    if (lp.w < 0.0) lit.g += 0.12*max(0.0,lit.r-2.0*max(lit.g,lit.b));
+    hdr += lit;
+  }
+  // Actor emission enters the HDR scene before bloom and tone mapping.
+  vec4 emit=texture(uEmission,vUv);
+  if (emit.a>0.9) {
+    // The character shares the flattened floor buffer. Limit its response
+    // to the hand light instead of adding a second copy of the sprite.
+    hdr*=vec3(0.80,0.83,0.65);
+  } else {
+    hdr+=pow(emit.rgb,vec3(2.2))*emit.a;
+  }
+  fragColor=vec4(hdr*(uExposure/uRange),1.0);
+}`;
+  function compileShader(type, src) {
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+      console.error(gl.getShaderInfoLog(sh));
+      return null;
+    }
+    return sh;
+  }
+  const vs = compileShader(gl.VERTEX_SHADER, vsSrc);
+  const fs = compileShader(gl.FRAGMENT_SHADER, fsSrc);
+  const prog = vs && fs ? gl.createProgram() : null;
+  if (prog) {
+    gl.attachShader(prog, vs);
+    gl.attachShader(prog, fs);
+    gl.linkProgram(prog);
+    if (gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      const vbo = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+      const aPos = gl.getAttribLocation(prog, 'aPos');
+      gl.enableVertexAttribArray(aPos);
+      gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+      const tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+
+      const post=makePostPipeline(vs,compileShader);
+      const emission=gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D,emission);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+      ue4GL = {
+        post, emission,
+        uEmission: gl.getUniformLocation(prog,'uEmission'),
+        uRange: gl.getUniformLocation(prog,'uRange'),
+        prog, tex,
+        uAlbedo: gl.getUniformLocation(prog, 'uAlbedo'),
+        uCam: gl.getUniformLocation(prog, 'uCam'),
+        uExposure: gl.getUniformLocation(prog, 'uExposure'),
+        uFlash: gl.getUniformLocation(prog, 'uFlash'),
+        uNumLights: gl.getUniformLocation(prog, 'uNumLights'),
+        uLightPos: gl.getUniformLocation(prog, 'uLightPos'),
+        uLightDir: gl.getUniformLocation(prog, 'uLightDir'),
+        uLightCone: gl.getUniformLocation(prog, 'uLightCone'),
+        uLightCol: gl.getUniformLocation(prog, 'uLightCol'),
+        posArr: new Float32Array(MAX_UE4_LIGHTS * 4),
+        dirArr: new Float32Array(MAX_UE4_LIGHTS * 4),
+        coneArr: new Float32Array(MAX_UE4_LIGHTS * 4),
+        colArr: new Float32Array(MAX_UE4_LIGHTS * 3),
+      };
+    } else {
+      console.error(gl.getProgramInfoLog(prog));
     }
   }
-  c.putImageData(raster,0,0);
-  const soft = document.createElement('canvas');
-  soft.width=200; soft.height=220;
-  const out=soft.getContext('2d');
-  out.filter='blur(2.5px)';
-  out.drawImage(map,0,0);
-  out.filter='none';
-  out.globalAlpha=0.42;
-  out.drawImage(map,0,0);
-  out.globalCompositeOperation='lighter';
-  out.globalAlpha=0.52;
-  out.drawImage(texture,pane.u-8,51,16,26,92,27,16,26);
-  pane.cache=soft;
-  return soft;
+}
+
+// Framebuffer textures use bottom-left UVs. Canvas textures use top-left UVs.
+function makePostPipeline(vs, compileShader) {
+  const floating = !!gl.getExtension('EXT_color_buffer_float');
+  const range = floating ? 1 : 8; // Scaled SDR targets preserve highlights on older GPUs.
+  function target(width, height, ldr=false) {
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D,tex);
+    gl.texStorage2D(gl.TEXTURE_2D,1,ldr || !floating ? gl.RGBA8 : gl.RGBA16F,width,height);
+    for (const p of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D,p,gl.CLAMP_TO_EDGE);
+    for (const p of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D,p,gl.LINEAR);
+    const fb = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER,fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,0);
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE) throw Error('Incomplete lighting buffer');
+    return {tex,fb,width,height};
+  }
+  const scene = target(canvas.width,canvas.height);
+  const ldr = target(canvas.width,canvas.height,true);
+  const down=[], up=[];
+  for (let k=1;k<=6;k++) {
+    const w=Math.ceil(scene.width/2**k), h=Math.ceil(scene.height/2**k);
+    down.push(target(w,h));
+    if (k<6) up.push(target(w,h));
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+  const screen = {fb:null,width:canvas.width,height:canvas.height};
+  function pass(body) {
+    const fs = compileShader(gl.FRAGMENT_SHADER,`#version 300 es
+precision highp float;
+in vec2 vUv;
+out vec4 fragColor;
+uniform sampler2D src, layer;
+uniform vec4 args;
+const float range = ${range}.0;
+#define uv vec2(vUv.x,1.0-vUv.y)
+${body}`);
+    const program=gl.createProgram();
+    gl.attachShader(program,vs);
+    gl.attachShader(program,fs);
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
+    gl.deleteShader(fs);
+    gl.useProgram(program);
+    gl.uniform1i(gl.getUniformLocation(program,'src'),0);
+    gl.uniform1i(gl.getUniformLocation(program,'layer'),1);
+    const params=gl.getUniformLocation(program,'args');
+    return (dst,a,b=null,x=0,y=0,z=0,w=0)=>{
+      gl.bindFramebuffer(gl.FRAMEBUFFER,dst.fb);
+      gl.viewport(0,0,dst.width,dst.height);
+      gl.useProgram(program);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D,a.tex);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D,b?.tex ?? null);
+      gl.uniform4f(params,x,y,z,w);
+      gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+    };
+  }
+  const reduce = pass(`
+void main(){
+  vec2 d=0.5/vec2(textureSize(src,0));
+  vec3 c=(texture(src,uv+d).rgb+texture(src,uv-d).rgb+
+          texture(src,uv+vec2(d.x,-d.y)).rgb+texture(src,uv+vec2(-d.x,d.y)).rgb)*0.25;
+  if(args.x>0.0) {
+    float peak=dot(c,vec3(0.2126,0.7152,0.0722))*range;
+    c*=max(peak-1.0,0.0)/max(peak,0.0001);
+  }
+  fragColor=vec4(c,1.0);
+}`);
+  const expand = pass(`
+void main(){
+  vec2 d=1.0/vec2(textureSize(src,0));
+  vec3 c=vec3(0);
+  for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++) {
+    float weight=(x==0 ? 2.0:1.0)*(y==0 ? 2.0:1.0);
+    c+=weight*texture(src,uv+vec2(x,y)*d).rgb;
+  }
+  fragColor=vec4(mix(texture(layer,uv).rgb,c/16.0,args.x),1.0);
+}`);
+  const tone = pass(`
+// UE film curve in log10 exposure space, with captured toe and shoulder.
+vec3 film(vec3 c) {
+  const float slope=0.88, toe=0.55, shoulder=0.26, blackClip=0.0, whiteClip=0.04;
+  float low=1.0+blackClip-toe, high=1.0+whiteClip-shoulder;
+  float match=2.0*(0.18+blackClip)/low-1.0;
+  float toeX=-0.74472749-0.5*low/slope*log((1.0+match)/(1.0-match));
+  float shoulderX=toeX+(shoulder-toe)/slope;
+  vec3 x=log(max(c,vec3(1e-7)))*0.43429448;
+  vec3 line=slope*(x-toeX)+low-blackClip;
+  vec3 a=mix(low*2.0/(1.0+exp((-2.0*slope/low)*(x-toeX)))-blackClip,line,greaterThan(x,vec3(toeX)));
+  vec3 b=mix(line,1.0+whiteClip-high*2.0/(1.0+exp((2.0*slope/high)*(x-shoulderX))),greaterThan(x,vec3(shoulderX)));
+  return mix(a,b,smoothstep(vec3(shoulderX),vec3(toeX),x));
+}
+void main(){
+  vec2 p=(uv-0.5)*2.0*0.40;
+  float v=1.0/(1.0+dot(p,p));
+  // Undo View.PreExposure (cb1[135].z) when combining scene and bloom.
+  vec3 c=(texture(src,uv).rgb+0.675*texture(layer,uv).rgb)*range*v*v*args.x;
+  // Linear sRGB to ACEScg (AP1), then back after the film response.
+  mat3 ap1=mat3(0.6131,0.0702,0.0206, 0.3395,0.9164,0.1096, 0.0474,0.0134,0.8698);
+  // Compensate for the missing grading LUT in the cool shadows.
+  vec3 working=ap1*(c*vec3(1.04,1.10,1.22));
+  vec3 mapped=film(mix(working,vec3(dot(working,vec3(0.2722,0.6741,0.0537))),0.04));
+  mapped=mix(mapped,vec3(dot(mapped,vec3(0.2722,0.6741,0.0537))),0.07);
+  mapped=clamp(inverse(ap1)*mapped,0.0,1.0);
+  vec3 srgb=mix(mapped*12.92,1.055*pow(mapped,vec3(1.0/2.4))-0.055,step(vec3(0.0031308),mapped));
+  fragColor=vec4(1.05*srgb,1.0);
+}`);
+  const distort = pass(`
+// D3D11 pixel shader 2292319. Both coordinates of R and G are offset.
+// Its blend coefficient can exceed [0,1], so leave it unclamped.
+vec3 sampleScene(vec2 at){return texture(src,vec2(at.x,1.0-at.y)).rgb;}
+void main(){
+  vec3 scene=sampleScene(vUv);
+  vec3 pixel=sampleScene(floor(vUv*args.y)/args.y);
+  vec3 colors=vec3(sampleScene(vUv+0.01*args.x).r,
+                   sampleScene(vUv-0.05*args.x).g,scene.b);
+  fragColor=vec4(max(vec3(0),mix(scene,mix(pixel,colors,args.z),args.w)),1.0);
+}`);
+  return {scene,range,finish(exposure){
+    for(let i=0;i<6;i++) reduce(down[i],i?down[i-1]:scene,null,i===0?1:0);
+    let halo=down[5];
+    for(let i=4;i>=0;i--){
+      expand(up[i],halo,down[i],(5-i)/(5.45-i));
+      halo=up[i];
+    }
+    const g=glitchUniforms();
+    tone(g[3]>0 ? ldr : screen,scene,halo,1/exposure);
+    if(g[3]>0) distort(screen,ldr,null,...g);
+    gl.activeTexture(gl.TEXTURE0);
+  }};
+}
+
+
+function tonemapByteCPU(x) {
+  if (x <= 0) return 0;
+  let m = (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14);
+  if (m > 1) m = 1;
+  const s = m <= 0.0031308 ? m * 12.92 : 1.055 * Math.pow(m, 1 / 2.4) - 0.055;
+  return Math.max(0, Math.min(255, (s * 255 + 0.5) | 0));
 }
 
 function renderLightmap(camX, camY, zoom) {
@@ -1442,120 +1903,164 @@ function renderLightmap(camX, camY, zoom) {
   const viewW = canvas.width / zoom;
   const viewH = canvas.height / zoom;
 
-  // Gather active 3D SpotLights in viewport
   const activeLights = [];
+  const pushLight = (x, y, z, kind, fx, fy, fz, cd, inDeg, outDeg, rad, col) => {
+    activeLights.push({
+      x, y, z, kind, // -1 lamp core, 0 standard, 1 window
+      fx, fy, fz, cd,
+      cosIn: Math.cos(inDeg * Math.PI / 180),
+      cosOut: Math.cos(outDeg * Math.PI / 180),
+      invRad2: 1 / (rad * rad),
+      rad2: rad * rad,
+      r: col[0], g: col[1], b: col[2],
+      distP: Math.hypot(x - p.x, y - p.y)
+    });
+  };
 
-
-  // PlayerPawn separates the actor's ambient light from the lantern.
-  // Use smooth falloff across the two projected radii, without saturating
-  // the floor at the centre of either beam.
+  // 1) PlayerPawn NarrowSpot & WideSpot (1 Unitless = 1/625 Candelas)
   const frame = playerFrame(p);
-  const lx = p.light?.x ?? p.x+(frame[7] ?? 0), ly = p.light?.y ?? p.y+(frame[8] ?? -10)+10;
+  const lx = p.light?.x ?? p.x + (frame[7] ?? 0);
+  const ly = p.light?.y ?? p.y + (frame[8] ?? -10) + 1;
   const trip = state.stairTrip;
-  const lightScale = state.endingTime >= LIGHTS_OUT_AT ? 0
-    : trip ? Math.abs(2*trip.time-1) : 1-state.fade;
-  const lamp = lightScale;
-  const wide = 476.938*Math.tan(18*Math.PI/180);
-  const narrow = 484.202*Math.tan(7*Math.PI/180);
+  const lamp = state.endingTime >= LIGHTS_OUT_AT ? 0
+    : trip ? Math.abs(2 * trip.time - 1) : 1 - state.fade;
+  // Compensate for the port's single shared sprite lighting surface.
+  const coreGain = 0.53;
+  if (lamp > 0) {
+    pushLight(lx, ly + 4.0, 484.202, -1, 0, 0, -1, (62203.55 / 625) * lamp * coreGain, 3.0, 7.0, 16384.0, LIN_NARROW_COL);
+    pushLight(lx, ly + 6.0, 476.938, 0, 0, 0, -1, (19525.2 / 625) * lamp, 10.028572, 18.0, 3903.2007, LIN_WIDE_COL);
+  }
 
-  // Level SpotLights (inverse-distance dissipation & softened cones)
+  // 2) Level SpotLights (exact Act1.json params)
   for (const lt of state.lights) {
     const storm = lt.name === 'SpotLight14';
     if (storm ? !state.lightning : !lt.on) continue;
     if (Math.abs(lt.x - p.x) > 1300 || Math.abs(lt.y - p.y) > 1100) continue;
-    if (lt.z < 50) continue; // Glass is projected from the visible panes below.
-    const rad = lt.rad;
-    const falloff = Math.max(320,lt.z*0.72);
-    const outAng = lt.out;
-    const w = storm ? state.lightning*4 : Math.min(0.48,0.06+Math.log10(1+lt.int)*0.125);
-    const lr = lt.r / 255;
-    const lg = lt.g / 255;
-    const lb = lt.b / 255;
-    activeLights.push({
-      x: lt.x, y: lt.y, z: lt.z, fx: lt.fx, fy: lt.fy, fz: lt.fz,
-      cosIn: Math.cos(lt.in * Math.PI / 180), cosOut: Math.cos(outAng * Math.PI / 180),
-      rad2: rad * rad, invFall2: 1 / (falloff * falloff), r: lr, g: lg, b: lb, weight: w
-    });
+    if (lt.name === 'SpotLight3_4' || lt.name === 'SpotLight4_8') {
+      pushLight(
+        lt.name === 'SpotLight3_4' ? 104.796 : -110.732, -232.125, 2.370, 0,
+        0, 0.996195, -0.087156, 3.0, 1.0, 19.3219, 1299.822, LIN_WIN_COL
+      );
+      continue;
+    }
+    // The captured deferred lights point downward despite the map export.
+    if (['SpotLight10','SpotLight13','SpotLight2_3'].includes(lt.name)) {
+      pushLight(lt.x,lt.y,669,0,0,0,-1,30,41.33,45.54,6071.2,[0.25245,0.44596,1]);
+      continue;
+    }
+    const cd = storm ? state.lightning * 1000.0 : lt.int;
+    pushLight(lt.x, lt.y, lt.z, 0, lt.fx, lt.fy, lt.fz, cd, lt.in, lt.out, lt.rad, fColorLin(lt.r, lt.g, lt.b));
   }
 
-  // Lit TorchBP_C (FireLight: #FFCC5B, In 3.26, Out 29.7, Z=500)
+  // 3) Lit Floor Torches (TorchBP.FireLight: 63485.16 / 625 = 101.58 cd, Att 1000)
   for (const t of state.torches) {
     if (!t.lit) continue;
-    if (Math.abs(t.x - p.x) > 900 || Math.abs(t.y - p.y) > 750) continue;
-    activeLights.push({
-      x: t.x, y: t.y, z: 500, fx: 0, fy: 0, fz: -1,
-      cosIn: Math.cos(3.26 * Math.PI / 180), cosOut: Math.cos(29.70476 * Math.PI / 180),
-      rad2: 1100 * 1100, invFall2: 1 / (520 * 520), r: 1.0, g: 0.80, b: 0.36, weight: 1.05 * sampleTrack(TRACKS.floor,(state.time-(t.litAt ?? 0))%5)
-    });
+    if (Math.abs(t.x - p.x) > 1100 || Math.abs(t.y - p.y) > 950) continue;
+    const flicker = sampleTrack(TRACKS.floor, (state.time - (t.litAt ?? 0)) % 5);
+    pushLight(t.x, t.y, 500.0, 0, 0, 0, -1, (63485.16 / 625) * flicker, 3.25714, 29.70476, 1000.0, LIN_FL_TORCH_COL);
   }
 
-  // Visible WallTorchBP_C (SpotLight #FFBB00 + SpotLight1 #FFD699)
+  // 4) Visible Wall Torches (WallTorchBP: SpotLight1 17537.86/625 & SpotLight 36182.86/625)
   for (const wt of state.wallTorches) {
     if (!wt.on) continue;
-    const flicker = sampleTrack(TRACKS.wall,(state.time+Math.abs(wt.x*0.317+wt.y*0.123))%5);
-    if (Math.abs(wt.x - p.x) > 900 || Math.abs(wt.y - p.y) > 750) continue;
-    activeLights.push({
-      x: wt.x, y: wt.y, z: 516.6, fx: 0, fy: 0, fz: -1,
-      cosIn: Math.cos(1.0 * Math.PI / 180), cosOut: Math.cos(25.0762 * Math.PI / 180),
-      rad2: 1000 * 1000, invFall2: 1 / (480 * 480), r: 1.0, g: 0.84, b: 0.60, weight: 0.52 * flicker
-    });
-    activeLights.push({
-      x: wt.x, y: wt.y, z: 396.0, fx: 0, fy: 0, fz: -1,
-      cosIn: Math.cos(6.42 * Math.PI / 180), cosOut: Math.cos(15.29524 * Math.PI / 180),
-      rad2: 850 * 850, invFall2: 1 / (400 * 400), r: 1.0, g: 0.73, b: 0.0, weight: 0.68 * flicker
-    });
+    if (Math.abs(wt.x - p.x) > 1100 || Math.abs(wt.y - p.y) > 950) continue;
+    const flicker = sampleTrack(TRACKS.wall, (state.time + Math.abs(wt.x * 0.317 + wt.y * 0.123)) % 5);
+    pushLight(wt.x, wt.y, 516.571, 0, 0, 0, -1, (17537.86 / 625) * flicker, 1.0, 25.0762, 1000.0, LIN_WT_OUTER_COL);
+    pushLight(wt.x, wt.y, 395.954, 0, 0, 0, -1, (36182.86 / 625) * flicker, 6.41714, 15.29524, 1000.0, LIN_WT_INNER_COL);
   }
 
-  const data = lmImg.data;
-  const flash = state.bossDefeated ? Math.min(0.34,state.endingTime) : 0;
-  const baseR = 0.065 + flash * 0.55;
-  const baseG = 0.075 + flash * 0.65;
-  const baseB = 0.135 + flash * 0.85;
-  const stepX = viewW / LM_W;
-  const stepY = viewH / LM_H;
-  const nLights = activeLights.length;
+  if (activeLights.length > MAX_UE4_LIGHTS) {
+    activeLights.sort((a, b) => a.distP - b.distP);
+    activeLights.length = MAX_UE4_LIGHTS;
+  }
 
+  const flash = state.bossDefeated ? Math.min(0.17, state.endingTime) : 0;
+  const exposure = 2.0; // EV +1 (PostProcessVolume_1 AutoExposureBiasBackup = 1.0)
+
+  if (ue4GL) {
+    const n = activeLights.length;
+    const { posArr, dirArr, coneArr, colArr } = ue4GL;
+    for (let i = 0; i < n; i++) {
+      const L = activeLights[i];
+      const i4 = i * 4, i3 = i * 3;
+      posArr[i4] = L.x; posArr[i4 + 1] = L.y; posArr[i4 + 2] = L.z; posArr[i4 + 3] = L.kind;
+      dirArr[i4] = L.fx; dirArr[i4 + 1] = L.fy; dirArr[i4 + 2] = L.fz; dirArr[i4 + 3] = L.cd;
+      coneArr[i4] = L.cosIn; coneArr[i4 + 1] = L.cosOut; coneArr[i4 + 2] = L.invRad2; coneArr[i4 + 3] = 0;
+      colArr[i3] = L.r; colArr[i3 + 1] = L.g; colArr[i3 + 2] = L.b;
+    }
+
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,ue4GL.post.scene.fb);
+    gl.useProgram(ue4GL.prog);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D,ue4GL.emission);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,emissionCanvas);
+    gl.uniform1i(ue4GL.uEmission,1);
+    gl.uniform1f(ue4GL.uRange,ue4GL.post.range);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, ue4GL.tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+    gl.uniform1i(ue4GL.uAlbedo, 0);
+    gl.uniform4f(ue4GL.uCam, camX, camY, viewW, viewH);
+    gl.uniform1f(ue4GL.uExposure, exposure);
+    gl.uniform3f(ue4GL.uFlash, flash * 1.4, flash * 1.6, flash * 2.1);
+    gl.uniform1i(ue4GL.uNumLights, n);
+    if (n > 0) {
+      gl.uniform4fv(ue4GL.uLightPos, posArr);
+      gl.uniform4fv(ue4GL.uLightDir, dirArr);
+      gl.uniform4fv(ue4GL.uLightCone, coneArr);
+      gl.uniform3fv(ue4GL.uLightCol, colArr);
+    }
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    ue4GL.post.finish(exposure);
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'copy';
+    ctx.drawImage(glCanvas, 0, 0);
+    ctx.restore();
+    return;
+  }
+
+  // Reduced-resolution Canvas fallback for systems without WebGL2.
+  const data = lmImg.data;
+  const stepX = viewW / LM_W, stepY = viewH / LM_H;
+  const nLights = activeLights.length;
+  const surf = 0.21 / Math.PI + 0.0032;
   let idx = 0;
   for (let py = 0; py < LM_H; py++) {
     const wy = camY + (py + 0.5) * stepY;
     for (let px = 0; px < LM_W; px++) {
       const wx = camX + (px + 0.5) * stepX;
-      const dLamp = (wx-lx)**2 + (wy-ly)**2;
-      const pool = lamp*(0.62*Math.exp(-1.85*dLamp/(wide*wide)) + 0.29*Math.exp(-1.5*dLamp/(narrow*narrow)));
-      const fill = 0.43*Math.exp(-((wx-p.x)**2/620 + (wy-p.y)**2/1550));
-      let lr = baseR + pool + fill, lg = baseG + 0.76*pool + fill, lb = baseB + 0.34*pool + fill;
-
+      const inBedroom = (wx >= -330.0 && wx <= 320.0 && wy >= -260.0 && wy <= 265.0);
+      const Nx = inBedroom ? 0.0 : -0.40824829;
+      const Ny = inBedroom ? 0.0 : -0.40824829;
+      const Nz = inBedroom ? 1.0 : 0.81649658;
+      let lr = flash * 1.4, lg = flash * 1.6, lb = flash * 2.1;
       for (let i = 0; i < nLights; i++) {
         const L = activeLights[i];
-        const dx = wx - L.x;
-        const dy = wy - L.y;
-        const dz = -L.z;
+        const dx = L.x - wx, dy = L.y - wy, dz = L.z + 9.5;
         const d2 = dx * dx + dy * dy + dz * dz;
         if (d2 >= L.rad2) continue;
         const d = Math.sqrt(d2);
-        const cosT = (dx * L.fx + dy * L.fy + dz * L.fz) / d;
+        const Lx = dx / d, Ly = dy / d, Lz = dz / d;
+        const NoL = Lx * Nx + Ly * Ny + Lz * Nz;
+        if (NoL <= 0) continue;
+        const cosT = -(Lx * L.fx + Ly * L.fy + Lz * L.fz);
         if (cosT <= L.cosOut) continue;
-
-        let cone = (cosT - L.cosOut) / (L.cosIn - L.cosOut + 1e-5);
-        if (cone > 1) cone = 1;
-        cone = cone * cone * (3 - 2 * cone);
-        if (L.fz === -1) cone *= 1 / (1 + (dx*dx + dy*dy)/24000);
-
-        const radAtt = 1 - d2 / L.rad2;
-        const distAtt = 1 / (1 + d2 * L.invFall2);
-        const contrib = cone * radAtt * distAtt * L.weight;
-        lr += L.r * contrib;
-        lg += L.g * contrib;
-        lb += L.b * contrib;
+        const spot = Math.min(1, (cosT - L.cosOut) / Math.max(1e-4, L.cosIn - L.cosOut));
+        const r2 = d2 * L.invRad2;
+        const rm = Math.max(0, 1 - r2 * r2);
+        const E = L.cd * (10000 / (d2 + 1)) * rm * rm * spot * spot * NoL;
+        lr += E * L.r; lg += E * L.g; lb += E * L.b;
       }
-
-      data[idx++] = Math.min(255, (1 - Math.exp(-lr * 1.15)) * 255) | 0;
-      data[idx++] = Math.min(255, (1 - Math.exp(-lg * 1.15)) * 255) | 0;
-      data[idx++] = Math.min(255, (1 - Math.exp(-lb * 1.15)) * 255) | 0;
+      const vx = ((px+0.5)/LM_W-0.5)*0.8, vy = ((py+0.5)/LM_H-0.5)*0.8;
+      const gain = surf * exposure * 4.5 / (1 + vx*vx + vy*vy)**2;
+      data[idx++] = tonemapByteCPU(lr * gain);
+      data[idx++] = tonemapByteCPU(lg * gain);
+      data[idx++] = tonemapByteCPU(lb * gain);
       data[idx++] = 255;
     }
   }
-
   lmCtx.putImageData(lmImg, 0, 0);
   ctx.save();
   ctx.globalCompositeOperation = 'multiply';
@@ -1577,14 +2082,14 @@ function playerFrame(p) {
 const ramp = ALL_SPRITES.find(s => s.a === 'StepsBP_2');
 function stepScale(p) {
   if (state.stairTrip) return state.stairTrip.scale;
-  if (!ramp || Math.abs(p.y+24-ramp.y)>38 || p.x>ramp.x+30 || p.x<3314) return 1;
-  const u = Math.min(1,(ramp.x+30-p.x)/60);
-  return 1+0.05*u*u*(3-2*u);
+  if (!ramp || Math.abs(p.y + INTERACT_Y - ramp.y) > 42 || p.x > ramp.x + 30 || p.x < 3314) return 1;
+  const u = Math.min(1, (ramp.x + 30 - p.x) / 60);
+  return 1 + 0.05 * u * u * (3 - 2 * u);
 }
 
-function drawPrincess(p) {
+function drawPrincess(p, targetCtx = ctx) {
   if (state.screen === 'gameover') {
-    drawAnim('p_death', Math.min(p.deathTime, (ANIMS.p_death.frames.length-1)/ANIMS.p_death.fps), p.x, p.y);
+    drawAnim('p_death', Math.min(p.deathTime, (ANIMS.p_death.frames.length-1)/ANIMS.p_death.fps), p.x, p.y, 1, false, false, 1, targetCtx);
     return;
   }
   const blink = p.invuln > 0.25 && Math.round((0.75-p.invuln)*10)%2 === 0;
@@ -1597,17 +2102,44 @@ function drawPrincess(p) {
     const lsd = SPRITE_DB['Lantern_9x15_Sprite'];
     const limg = lsd && images[lsd[0]];
     if (limg) {
-      ctx.save();
-      ctx.translate(p.x + lx, p.y + ly);
-      ctx.rotate(swing);
-      ctx.drawImage(limg, lsd[1], lsd[2], lsd[3], lsd[4], -lsd[3] / 2, 0, lsd[3], lsd[4]);
-      ctx.restore();
+      targetCtx.save();
+      targetCtx.translate(p.x + lx, p.y + ly);
+      targetCtx.rotate(swing);
+      targetCtx.drawImage(limg, lsd[1], lsd[2], lsd[3], lsd[4], -lsd[3] / 2, 0, lsd[3], lsd[4]);
+      targetCtx.restore();
     }
   };
-  if (!blink) drawAnim(key, p.animTime, p.x, p.y, 1.0);
+  if (!blink) drawAnim(key, p.animTime, p.x, p.y, 1.0, false, false, 1, targetCtx);
   if (lantern && p.dir !== 'u') drawLantern();
   const bat = state.enemies.find(e => e.mode === 'bite');
-  if (bat) drawAnim('bite_'+bat.face, bat.animTime, p.x+(frame[9] ?? 0), p.y+(frame[10] ?? -27));
+  if (bat) drawAnim('bite_'+bat.face, bat.animTime, p.x+(frame[9] ?? 0), p.y+(frame[10] ?? -27), 1, false, false, 1, targetCtx);
+}
+
+// Tile the extracted streaks in world coordinates and scroll vertically.
+let rainTile;
+function drawRain(camX,camY,zoom) {
+  if (!rainTile) {
+    const sheet=images['Rain02_Black_Spritesheet.png'];
+    const tile=document.createElement('canvas');
+    tile.width=sheet.width; tile.height=sheet.height;
+    const c=tile.getContext('2d');
+    c.drawImage(sheet,0,0);
+    const pixels=c.getImageData(0,0,tile.width,tile.height);
+    for (let i=0;i<pixels.data.length;i+=4) {
+      const value=pixels.data[i+2]/198;
+      pixels.data.set([86,127,186,Math.round(18*value)],i);
+    }
+    c.putImageData(pixels,0,0);
+    rainTile=emissionCtx.createPattern(tile,'repeat');
+  }
+  emissionCtx.save();
+  emissionCtx.globalCompositeOperation='destination-over';
+  const scroll=(state.time*310)%124;
+  emissionCtx.scale(zoom,zoom);
+  emissionCtx.translate(-camX,scroll-camY);
+  emissionCtx.fillStyle=rainTile;
+  emissionCtx.fillRect(camX,camY-scroll,canvas.width/zoom,canvas.height/zoom);
+  emissionCtx.restore();
 }
 
 function render() {
@@ -1620,38 +2152,48 @@ function render() {
   }
 
   const p = state.player;
-  const zoom = state.camZoom;
+  // Only the final reveal changes the camera height (1200 to 1600).
+  const reveal = Math.min(1,state.endingTime/MESSAGE_AT);
+  const zoom = state.camZoom * 1209.5 / (1209.5 + 400*reveal);
   const viewW = canvas.width / zoom;
   const viewH = canvas.height / zoom;
-  const camX = p.x - viewW / 2;
-  const camY = p.y - viewH / 2 - Math.min(1, state.endingTime / 1.5) * 68;
+  const camX = p.x - BODY_X - viewW / 2;
+  const camY = p.y + INTERACT_Y - viewH / 2;
 
   ctx.save();
   ctx.scale(zoom, zoom);
   ctx.translate(-camX, -camY);
 
   const yQueue = [];
-  const queue = (sortY, fn) => yQueue.push({sortY, fn});
-  // Keep furniture and interactables behind actors. Sort actors by their feet.
+  const fgQueue = [];
+  const queue = (sortY, fn, emission=0) => yQueue.push({sortY, fn, emission});
+  const drawWallTorch = (s, targetCtx = ctx) => {
+    const torch = state.wallTorches.find(t => t.name === s.a);
+    if (!torch) return;
+    // WallTorchLit and WallTorchUnlit have different trimmed Paper2D pivots.
+    const [u,v,top,height] = torch.on ? [730,210,14,27] : [666,216,8,21];
+    targetCtx.save();
+    targetCtx.translate(s.x,s.y);
+    targetCtx.transform(...s.m,0,0);
+    targetCtx.drawImage(images['Castle_TileSets.png'],u,v,12,height,-6,-top,12,height);
+    targetCtx.restore();
+  };
+  // Pass 1: ground/background sprites; queue Y-sorted actors/props and foreground overlays.
   for (const s of ALL_SPRITES) {
     if (s.c === 'door' || state.hiddenActors.has(s.a)) continue;
     if (Math.abs(s.x - p.x) > 1100 || Math.abs(s.y - p.y) > 900) continue;
+    if (isForegroundSprite(s)) {
+      if (s.s === 'WallTorch_64x64_Sprite') fgQueue.push(c => drawWallTorch(s, c));
+      else fgQueue.push(c => drawSprite(s.s, s.x, s.y, s.m, 1, state.time, c));
+      continue;
+    }
     if (s.s === 'WallTorch_64x64_Sprite') {
-      const torch = state.wallTorches.find(t => t.name === s.a);
-      if (torch) {
-        // WallTorchLit and WallTorchUnlit have different trimmed Paper2D pivots.
-        const [u,v,top,height] = torch.on ? [730,210,14,27] : [666,216,8,21];
-        ctx.save();
-        ctx.translate(s.x,s.y);
-        ctx.transform(...s.m,0,0);
-        ctx.drawImage(images['Castle_TileSets.png'],u,v,12,height,-6,-top,12,height);
-        ctx.restore();
-        continue;
-      }
+      drawWallTorch(s);
+      continue;
     }
     const anchor = depthAnchor(s);
     if (anchor !== null) {
-      queue(anchor, () => drawSprite(s.s,s.x,s.y,s.m));
+      queue(anchor, c => drawSprite(s.s, s.x, s.y, s.m, 1, state.time, c));
     } else {
       if (s.a === 'BridgeBP_2') {
         const fi = Math.min(7, Math.floor(state.bridge1Anim * 8));
@@ -1683,7 +2225,15 @@ function render() {
   }
   if (state.fenceUp) {
     const fi = Math.min(12, Math.floor(state.fenceAnim*13));
-    queue(25, () => ctx.drawImage(images['FenceRise_Spritesheet.png'], fi*64,0,64,64,3630,-37,64,64));
+    queue(27, c => {
+      const fimg = images['FenceRise_Spritesheet.png'];
+      if (!fimg) return;
+      c.save();
+      c.translate(3662, -5);
+      c.transform(0, -1, 1, 0, 0, 0);
+      c.drawImage(fimg, fi*64, 0, 64, 64, -32, -32, 64, 64);
+      c.restore();
+    });
   }
 
   for (const t of state.torches) {
@@ -1692,7 +2242,7 @@ function render() {
       const img = images['FlameSpritesheet.png'];
       if (img) {
         const fi = Math.floor((state.time-(t.litAt ?? 0))*5+Math.abs(t.x+t.y)) % 4;
-        yQueue.push({ sortY: t.y + 18, fn: () => ctx.drawImage(img, fi * 64, 0, 64, 64, t.x - 32, t.y - 32, 64, 64) });
+        queue(t.y + 18.5, c => c.drawImage(img, fi * 64, 0, 64, 64, t.x - 32, t.y - 32, 64, 64), 0.14);
       }
     }
   }
@@ -1703,90 +2253,76 @@ function render() {
       ? (ch.chestType === 1 ? 'BossChest_Open_64x64.png' : 'Chest_Open_64x64.png')
       : (ch.chestType === 1 ? 'BossChest_64x64.png' : 'Chest_64x64.png');
     const img = images[tName];
-    if (img) ctx.drawImage(img, ch.x - 32, ch.y - 32, 64, 64);
+    if (img) queue(ch.y + 12, c => c.drawImage(img, ch.x - 32, ch.y - 32, 64, 64));
   }
 
   if (state.bossDefeated) drawBoss();
 
-  queue(p.y + FOOT_Y, () => {
-    ctx.save();
+  const drawScaledPrincess = (targetCtx = ctx) => {
+    targetCtx.save();
     const scale = stepScale(p);
     if (scale !== 1) {
-      ctx.translate(p.x, p.y + FOOT_Y);
-      ctx.scale(scale, scale);
-      ctx.translate(-p.x, -p.y - FOOT_Y);
+      targetCtx.translate(p.x, p.y + FOOT_Y);
+      targetCtx.scale(scale, scale);
+      targetCtx.translate(-p.x, -p.y - FOOT_Y);
     }
-    drawPrincess(p);
-    ctx.restore();
-  });
+    drawPrincess(p, targetCtx);
+    targetCtx.restore();
+  };
+  queue(p.y + FOOT_Y, c => drawScaledPrincess(c), state.screen==='playing' ? (ue4GL ? 1 : 0.16) : 0);
 
+  // Bat and walker flipbooks use AA_MainMat. Keep their highlights lit
+  // by the room rather than applying the heart-drop emissive material.
   for (const e of state.enemies) {
     if (!e.active || e.mode === 'bite' || Math.abs(e.x-p.x)>450 || Math.abs(e.y-p.y)>380) continue;
     const key = e.bat ? (e.mode === 'chase' ? 'bat_' : 'sleep_') + e.face
                       : (e.mode === 'attack' ? 'eb_attack_' : 'eb_walk_') + e.dir;
-    queue(e.y, () => drawAnim(key, e.mode === 'idle' && !e.bat ? 0 : e.animTime, e.x, e.y-(e.bat ? 24 : 37)));
+    queue(e.y, c => drawAnim(key, e.mode === 'idle' && !e.bat ? 0 : e.animTime, e.x, e.y-(e.bat ? 24 : 37), 1, false, false, 1, c));
   }
   yQueue.sort((a,b) => a.sortY-b.sortY);
-  for (const item of yQueue) item.fn();
+  for (const item of yQueue) item.fn(ctx);
+  for (const fn of fgQueue) fn(ctx);
 
   if (state.bossDefeated) drawGrabbingTentacles();
   ctx.restore();
 
-  // ---- UE4 3D SpotLight Lightmap ----
-  renderLightmap(camX, camY, zoom);
-
-  // Lantern and torch bloom
-  ctx.save();
-  ctx.scale(zoom, zoom);
-  ctx.translate(-camX, -camY);
-
-  ctx.globalCompositeOperation = 'lighter';
-  for (const pane of windows) {
-    if (Math.abs(p.x-pane.x)>420 || Math.abs(p.y-pane.y)>450) continue;
-    ctx.save();
-    ctx.imageSmoothingEnabled = true;
-    ctx.globalAlpha = 0.78;
-    ctx.drawImage(windowProjection(pane),pane.x-100,pane.y-40);
-    ctx.restore();
+  // Replay the depth order into the emission mask. Clear each footprint
+  // before drawing it so nearer actors occlude only what is behind them.
+  emissionCtx.save();
+  emissionCtx.clearRect(0,0,canvas.width,canvas.height);
+  emissionCtx.imageSmoothingEnabled=false;
+  emissionCtx.scale(zoom,zoom);
+  emissionCtx.translate(-camX,-camY);
+  if (state.bossDefeated) {
+    emissionCtx.save();
+    emissionCtx.globalAlpha=0.55;
+    drawBoss(emissionCtx);
+    emissionCtx.restore();
   }
-  if (state.endingTime < LIGHTS_OUT_AT) {
-    const frame = playerFrame(p);
-    const x = p.x+(frame[7] ?? 0), y = p.y+(frame[8] ?? -10)+10;
-    const warm = ctx.createRadialGradient(x,y,0,x,y,34);
-    warm.addColorStop(0,'rgba(255,190,61,0.18)');
-    warm.addColorStop(1,'rgba(255,144,23,0)');
-    ctx.fillStyle=warm;
-    ctx.fillRect(x-34,y-34,68,68);
-  }
-
-  for (const t of state.torches) {
-    if (!t.lit || Math.abs(t.x - p.x) > 900 || Math.abs(t.y - p.y) > 750) continue;
-    const tg = ctx.createRadialGradient(t.x, t.y, 4, t.x, t.y, 90);
-    tg.addColorStop(0, 'rgba(255, 204, 91, 0.095)');
-    tg.addColorStop(1, 'rgba(255, 180, 0, 0)');
-    ctx.fillStyle = tg;
-    ctx.beginPath();
-    ctx.arc(t.x, t.y, 90, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.restore();
-
-  if (inGraveyard(p)) {
-    ctx.strokeStyle = 'rgba(150, 200, 255, 0.18)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    for (let i = 0; i < 45; i++) {
-      const rx = ((i * 97 + state.time * 240) % (canvas.width + 80)) - 40;
-      const ry = ((i * 53 + state.time * 520) % canvas.height);
-      ctx.moveTo(rx, ry);
-      ctx.lineTo(rx + 8, ry + 18);
+  for (const item of yQueue) {
+    emissionCtx.globalCompositeOperation='destination-out';
+    item.fn(emissionCtx);
+    if (item.emission) {
+      emissionCtx.globalCompositeOperation='source-over';
+      emissionCtx.globalAlpha=item.emission;
+      item.fn(emissionCtx);
+      emissionCtx.globalAlpha=1;
     }
-    ctx.stroke();
   }
-
-  // Post-process the scene before compositing PlayerUI.
-  if (state.glitchTime > 0 || state.bossDefeated || state.intro) postProcess();
-  if (!state.bossDefeated) renderHUD();
+  emissionCtx.globalCompositeOperation='destination-out';
+  for (const fn of fgQueue) fn(emissionCtx);
+  if (state.bossDefeated) drawGrabbingTentacles(emissionCtx);
+  emissionCtx.restore();
+  if (inGraveyard(p)) drawRain(camX,camY,zoom);
+  renderLightmap(camX,camY,zoom);
+  if (!ue4GL) {
+    ctx.save();
+    ctx.globalCompositeOperation='lighter';
+    ctx.drawImage(emissionCanvas,0,0);
+    ctx.restore();
+    postProcessCPU();
+  }
+  if (!state.bossDefeated && state.intro <= 3) renderHUD();
 
   if (state.bannerTimer > 0 && state.bannerText) {
     ctx.fillStyle = 'rgba(2, 10, 6, 0.90)';
@@ -1807,25 +2343,12 @@ function render() {
 
   if (state.bossDefeated) drawBossMessage();
   if (state.intro > 1) {
-    ctx.fillStyle = 'rgba(0,0,0,'+((state.intro-1)/3)+')';
+    // The camera fade is linear light. Convert to display brightness for Canvas.
+    const fade = 1-Math.pow(Math.max(0,(4-state.intro)/3),1/2.2);
+    ctx.fillStyle = 'rgba(0,0,0,'+fade+')';
     ctx.fillRect(0,0,canvas.width,canvas.height);
   }
 
-  if (state.screen === 'playing' && !state.bossDefeated && !state.fadeTarget && !state.stairTrip && !state.pendingDoor) {
-    const near = obj => Math.hypot(p.x - obj.x, p.y - obj.y);
-    const chest = state.chests.find(ch => !ch.opened && near(ch) < 64);
-    const torch = state.torches.some(t => !t.lit && near(t) < 72);
-    if (chest || torch) {
-      const hint = chest && !canOpenChest(p, chest) ? 'Enter from the right' : chest ? 'Space  Open chest' : 'Space  Light torch';
-      ctx.font = '11px PxPlusIBMBIOS, monospace';
-      ctx.textAlign = 'center';
-      const w = ctx.measureText(hint).width + 20;
-      ctx.fillStyle = 'rgba(0,0,0,0.85)';
-      ctx.fillRect((canvas.width - w) / 2, 372, w, 26);
-      ctx.fillStyle = '#f5d142';
-      ctx.fillText(hint, canvas.width / 2, 390);
-    }
-  }
   if (state.screen === 'gameover' && p.deathTime >= 1.7) renderOverlay('Game Over', 'Press Enter to retry', '#ff3855');
   else if (state.screen === 'win') renderOverlay('Act 1 complete', `Press Enter: ${GAME_CONFIG.next_label}`, '#f5d142');
 }
@@ -1838,16 +2361,11 @@ function renderHUD() {
     const img = i < p.hp ? hFull : hEmpty;
     if (img) ctx.drawImage(img, 16 + i * 26, 14, 22, 22);
   }
-  ctx.fillStyle = '#f5d142';
-  ctx.font = '13px PxPlusIBMBIOS, monospace';
-  ctx.textAlign = 'left';
-  let status = `KEYS: ${p.keys}`;
   if (p.bossKey) {
     const frame = Math.floor((state.time-(p.keyTime ?? 0))*12)%8;
     ctx.drawImage(images['BossKey_Spritesheet.png'],128*frame,0,128,256,118,34,18,36);
   }
-  if (p.hasSword) status += '  [SWORD]';
-  ctx.fillText(status, 16, 54);
+
 }
 
 function renderTitle() {
