@@ -21,8 +21,8 @@
   }
   .crt-frame {
     position: relative;
-    width: 840px;
-    max-width: min(98vw, max(360px, calc((100dvh - 104px) * 4 / 3)));
+    width: 1050px;
+    max-width: min(98vw, calc((100dvh - 86px) * 16 / 9 + 26px));
     border: 3px solid #1e4d2e;
     background: #030805;
     box-shadow: 0 0 40px rgba(58, 199, 116, 0.12), inset 0 0 30px rgba(0,0,0,0.85);
@@ -65,16 +65,16 @@
   .viewport {
     position: relative;
     width: 100%;
-    aspect-ratio: 4 / 3;
+    aspect-ratio: 16 / 9;
     background: #000;
     overflow: hidden;
-    border: 1px solid #12331d;
+    outline: 1px solid #12331d;
   }
   canvas {
     width: 100%;
     height: 100%;
     display: block;
-    image-rendering: pixelated;
+    image-rendering: auto;
   }
   @media (max-width: 640px), (max-height: 560px) {
     .header-title { display: none; }
@@ -94,7 +94,7 @@
       </div>
     </div>
     <div class="viewport">
-      <canvas id="gameCanvas" width="800" height="600"></canvas>
+      <canvas id="gameCanvas" width="1024" height="576"></canvas>
     </div>
   </div>
 
@@ -173,6 +173,7 @@ TEXTURES_B64['Rain02_Black_Spritesheet.png']='data:image/png;base64,iVBORw0KGgoA
 // ---- Asset Loading ----
 const images = {};
 let loadedImages = 0;
+TEXTURES_B64["KeySprite_128x256.png"] = "data:image/png;base64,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";
 const totalImages = Object.keys(TEXTURES_B64).length;
 
 function loadAssets(cb) {
@@ -428,6 +429,16 @@ const STATIC_BLOCKERS = [
   [5556, -2582, 5606, -2558],
 ];
 
+// DoorBP.Box03/04 sit 12 units toward the room along the door normal.
+// Include the contact margin measured at both captured door faces.
+function doorBounds(side) {
+  const [, , nx, ny] = side.m;
+  const x = side.x + 12*nx, y = side.y + 12*ny;
+  const depth = 23.458416 + 0.12, width = 38.314697;
+  const rx = nx ? depth : width, ry = ny ? depth : width;
+  return [x-rx, y-ry, x+rx, y+ry];
+}
+
 function isBlocked(x, y, rx = ROOT_RX, ryTop = ROOT_RY - INTERACT_Y, ryBot = ROOT_RY + INTERACT_Y) {
   const player = ryTop < 0;
   if (player) x -= BODY_X;
@@ -440,6 +451,14 @@ function isBlocked(x, y, rx = ROOT_RX, ryTop = ROOT_RY - INTERACT_Y, ryBot = ROO
   }
   if (player && overPit(x, y + INTERACT_Y, ROOT_RX, PIT_CONTACT_Y)) return true;
   if (hitsAmbushCorner(x, y + (ryBot - ryTop) / 2, rx, (ryBot + ryTop) / 2)) return true;
+  // Wood rests closed even when unlocked. Open stone doors allow walk-through.
+  for (const door of state.doors) {
+    if (door.stone && door.open) continue;
+    for (const side of door.sides) {
+      const c = side.bounds;
+      if (x + rx > c[0] && x - rx < c[2] && y + ryBot > c[1] && y - ryTop < c[3]) return true;
+    }
+  }
   for (const c of STATIC_BLOCKERS) {
     if (x + rx > c[0] && x - rx < c[2] && y + ryBot > c[1] && y - ryTop < c[3]) return true;
   }
@@ -579,7 +598,7 @@ function resetGame() {
     },
     doors: LEVEL_DATA.doors.map(d => ({
       ...d,
-      sides: d.sides.map(side => ({...side, touching:false})),
+      sides: d.sides.map(side => ({...side, bounds:doorBounds(side)})),
       open: !d.locked,
       opening: 0,
       closing: 0,
@@ -834,7 +853,8 @@ function update(dt) {
 
   // Act1 moves the fence into place on the return trip, then the
   // FenceTrigger overlap raises it and brings up all five enemies.
-  if (!state.longRoomTriggered && Math.abs(p.x - BODY_X - 3461) < 39 && Math.abs(p.y + INTERACT_Y) < 48 &&
+  const rootX = p.x - BODY_X, rootY = p.y + INTERACT_Y;
+  if (!state.longRoomTriggered && Math.abs(rootX - 3461) < 28 + ROOT_RX && Math.abs(rootY + 2) < 43.945312 + ROOT_RY &&
       state.chests.find(c => c.name === 'ChestBP3_8').opened) {
     state.longRoomTriggered = true;
   }
@@ -847,7 +867,8 @@ function update(dt) {
         if (torch) torch.on = false;
       }
     }
-    if (!state.fenceUp && Math.abs(p.x - BODY_X - 3751) < 43 && Math.abs((p.y + INTERACT_Y) - (-5)) < 48) {
+    // Act1 places FenceBP at (3662,-5). Its trigger is 89 units farther east.
+    if (!state.fenceUp && Math.abs(rootX - 3751) < 32 + ROOT_RX && Math.abs(rootY + 5) < 32 + ROOT_RY) {
       state.fenceUp = true;
       for (const en of state.enemies) if (en.ambush) en.active = true;
     }
@@ -1312,7 +1333,7 @@ function updateEnemies(dt) {
       const visible = d <= 100 && hasLineOfSight(e.x, e.y, x, y);
       updateBat(e, dt, x, y, d, visible);
     } else {
-      const chaseDist = e.ambush ? 740 : Math.max(e.chase, 300);
+      const chaseDist = Math.max(e.chase, 300);
       const hasLos = d <= chaseDist && hasLineOfSight(e.x, e.y, x, y);
       updateWalker(e, dt, x, y, d, hasLos, chaseDist);
     }
@@ -1425,8 +1446,8 @@ function drawBossMessage() {
   if (t < 0 || state.endingTime >= SPREAD_AT) return;
   const frame = Math.floor(t * 15) % 21;
   ctx.drawImage(images['GlitchBox_Spritesheet.png'], (frame % 7)*512, Math.floor(frame/7)*192,
-    512, 192, 144, 398, 512, 192);
-  ctx.drawImage(images['Phrase2.png'], 160, 462, 480, 48);
+    512, 192, canvas.width / 2 - 256, canvas.height - 202, 512, 192);
+  ctx.drawImage(images['Phrase2.png'], canvas.width / 2 - 240, canvas.height - 138, 480, 48);
 }
 
 // The actor mask is also used for the rain plane.
@@ -1458,7 +1479,24 @@ function glitchUniforms() {
   return [shift,cells,blend,amount];
 }
 
+// Average four bilinear samples at eighth-pixel offsets on the finished
+// scene. Keep individual sprite sampling nearest and draw the HUD afterward.
+const SCENE_SOFTNESS = 0.125;
 function postProcessCPU(){
+  // The emission pass is finished, so reuse its canvas as a snapshot.
+  emissionCtx.save();
+  emissionCtx.globalCompositeOperation='copy';
+  emissionCtx.drawImage(canvas,0,0);
+  emissionCtx.restore();
+  ctx.save();
+  ctx.imageSmoothingEnabled=true;
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.globalCompositeOperation='lighter';
+  ctx.globalAlpha=0.25;
+  for (const dx of [-SCENE_SOFTNESS,SCENE_SOFTNESS])
+    for (const dy of [-SCENE_SOFTNESS,SCENE_SOFTNESS])
+      ctx.drawImage(emissionCanvas,dx,dy);
+  ctx.restore();
   const [shift,cells,blend,amount]=glitchUniforms();
   if(amount<=0) return;
   const w=canvas.width,h=canvas.height;
@@ -1565,7 +1603,7 @@ function drawDoor(door, side) {
   if (throne) {
     ctx.drawImage(images['ThroneDoor_Close_Spritesheet.png'], frame*108, 0, 107, 108, -53.5, -54, 107, 108);
   } else {
-    ctx.drawImage(images['WoodDoors_Close_Spritesheet.png'], frame*96, 1, 95, 75, -47.5, -37.5, 95, 75);
+    ctx.drawImage(images['WoodDoors_Close_Spritesheet.png'], frame*96, 1, 95, 75, -48, -38, 95, 75);
   }
   ctx.restore();
 }
@@ -1598,7 +1636,7 @@ function depthAnchor(s) {
 
 // ---- WebGL2 UE4 Deferred PBR + AA_MainMat + ACES Filmic Lighting ----
 const MAX_UE4_LIGHTS = 48;
-const LM_W = 200, LM_H = 150;
+const LM_W = canvas.width / 4, LM_H = canvas.height / 4;
 const lmCanvas = document.createElement('canvas');
 lmCanvas.width = LM_W;
 lmCanvas.height = LM_H;
@@ -1867,9 +1905,15 @@ void main(){
   const distort = pass(`
 // D3D11 pixel shader 2292319. Both coordinates of R and G are offset.
 // Its blend coefficient can exceed [0,1], so leave it unclamped.
-vec3 sampleScene(vec2 at){return texture(src,vec2(at.x,1.0-at.y)).rgb;}
+vec3 sampleScene(vec2 at){
+  vec2 p=vec2(at.x,1.0-at.y);
+  vec2 d=${SCENE_SOFTNESS}/vec2(textureSize(src,0));
+  return 0.25*(texture(src,p+d).rgb + texture(src,p-d).rgb
+             + texture(src,p+vec2(d.x,-d.y)).rgb + texture(src,p+vec2(-d.x,d.y)).rgb);
+}
 void main(){
   vec3 scene=sampleScene(vUv);
+  if(args.w<=0.0){ fragColor=vec4(scene,1.0); return; }
   vec3 pixel=sampleScene(floor(vUv*args.y)/args.y);
   vec3 colors=vec3(sampleScene(vUv+0.01*args.x).r,
                    sampleScene(vUv-0.05*args.x).g,scene.b);
@@ -1883,8 +1927,8 @@ void main(){
       halo=up[i];
     }
     const g=glitchUniforms();
-    tone(g[3]>0 ? ldr : screen,scene,halo,1/exposure);
-    if(g[3]>0) distort(screen,ldr,null,...g);
+    tone(ldr,scene,halo,1/exposure);
+    distort(screen,ldr,null,...g);
     gl.activeTexture(gl.TEXTURE0);
   }};
 }
@@ -2359,13 +2403,28 @@ function renderHUD() {
   const hEmpty = images['HeartEmpty_16x16.png'];
   for (let i = 0; i < p.maxHp; i++) {
     const img = i < p.hp ? hFull : hEmpty;
-    if (img) ctx.drawImage(img, 16 + i * 26, 14, 22, 22);
+    if (img) ctx.drawImage(img, 156 + i * 23, 66, 22, 22);
+  }
+  if (!p.keys && !p.bossKey) return;
+
+  // PlayerUI uses top-right anchors in a 1920 x 1080 reference canvas.
+  ctx.save();
+  ctx.scale(canvas.width / 1920, canvas.height / 1080);
+  ctx.imageSmoothingEnabled = true;
+  const keyX = 1920 - 313.921875;
+  if (p.keys > 0) {
+    ctx.drawImage(images['KeySprite_128x256.png'], keyX, 96, 64, 128);
+    ctx.font = 'bold 32px Arial, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#fff';
+    ctx.fillText('x' + p.keys, keyX + 64, 170);
   }
   if (p.bossKey) {
     const frame = Math.floor((state.time-(p.keyTime ?? 0))*12)%8;
-    ctx.drawImage(images['BossKey_Spritesheet.png'],128*frame,0,128,256,118,34,18,36);
+    ctx.drawImage(images['BossKey_Spritesheet.png'],128*frame,0,128,256,keyX,244,64,128);
   }
-
+  ctx.restore();
 }
 
 function renderTitle() {
@@ -2374,14 +2433,14 @@ function renderTitle() {
   ctx.textAlign = 'center';
   ctx.fillStyle = '#f5d142';
   ctx.font = '32px PxPlusIBMBIOS, monospace';
-  ctx.fillText(GAME_CONFIG.title, canvas.width / 2, 220);
+  ctx.fillText(GAME_CONFIG.title, canvas.width / 2, canvas.height / 2 - 80);
   ctx.fillStyle = '#3AC774';
   ctx.font = '14px PxPlusIBMBIOS, monospace';
-  ctx.fillText(GAME_CONFIG.subtitle, canvas.width / 2, 265);
+  ctx.fillText(GAME_CONFIG.subtitle, canvas.width / 2, canvas.height / 2 - 35);
   if (Math.floor(state.time * 2) % 2 === 0) {
     ctx.fillStyle = '#ffffff';
     ctx.font = '16px PxPlusIBMBIOS, monospace';
-    ctx.fillText('[ Press Enter ]', canvas.width / 2, 360);
+    ctx.fillText('[ Press Enter ]', canvas.width / 2, canvas.height / 2 + 60);
   }
 }
 
@@ -2391,10 +2450,10 @@ function renderOverlay(title, sub, color) {
   ctx.textAlign = 'center';
   ctx.fillStyle = color;
   ctx.font = '34px PxPlusIBMBIOS, monospace';
-  ctx.fillText(title, canvas.width / 2, 270);
+  ctx.fillText(title, canvas.width / 2, canvas.height / 2 - 30);
   ctx.fillStyle = '#ffffff';
   ctx.font = '15px PxPlusIBMBIOS, monospace';
-  ctx.fillText(sub, canvas.width / 2, 330);
+  ctx.fillText(sub, canvas.width / 2, canvas.height / 2 + 30);
 }
 
 loadAssets(() => requestAnimationFrame(loop));
