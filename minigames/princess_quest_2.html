@@ -457,7 +457,6 @@ function isBlocked(x, y, rx = ROOT_RX, ryTop = ROOT_RY - INTERACT_Y, ryBot = ROO
   }
   // TorchBP.Box, including the offset from the base of the flame.
   for(const t of state.torches) {
-    if(t.name==='intro'&&state.bridge2Open)continue;
     if(player && t.clearPlayer)continue;
     if(touchesBase(t,x,cy,rx,ry))return true;
   }
@@ -1989,7 +1988,9 @@ function renderLightmap(camX, camY, zoom) {
   }
 
 
+  const room = roomAt(p.x - BODY_X, p.y + INTERACT_Y);
   for(const lt of state.lights) {
+    if(room === 4 && (lt.x < 2850 || lt.x > 3460 || lt.y < -1220 || lt.y > -640))continue;
     if(Math.abs(lt.x-p.x)>1000||Math.abs(lt.y-p.y)>750)continue;
     pushLight(lt.x,lt.y,lt.lz,lt.lz<5?1:0,...lt.axis,lt.intensity*(lt.lz<5?1:.58),lt.inner,lt.outer,lt.radius,fColorLin(...lt.rgb));
   }
@@ -2200,6 +2201,7 @@ function render() {
 
   const room=roomAt(p.x-BODY_X,p.y+INTERACT_Y);
   for(const s of ALL_SPRITES) {
+    if(room===4 && s.g!==9)continue;
     if(Math.abs(s.x-p.x)>950||Math.abs(s.y-p.y)>800)continue;
     // The five bedroom furniture pieces share the +2 foreground plane.
     // Queue them last in both color and emission passes.
@@ -2220,12 +2222,13 @@ function render() {
     else drawSprite(s.s,s.x,s.y,s.m);
   }
   for(const door of state.doors) for(const side of door.sides) {
+    if(room===4 && side.g!==9)continue;
     if(Math.abs(side.x-camX-viewW/2)>viewW/2+64||Math.abs(side.y-camY-viewH/2)>viewH/2+64||side.g===20)continue;
     if(door.name==='DoorBP11')drawSprite(side.s,side.x,side.y,side.m);
     else drawDoor(door,side);
   }
-  if(!state.wheels)queue(21,c=>drawAnim('om_idle',state.time,3045,-10,1,false,false,1,c),ue4GL?1:0);
-  queue(-508,c=>drawAnim('om_idle',state.time,4284,-539,1,false,false,1,c),ue4GL?1:0);
+  if(!state.wheels && room===0)queue(21,c=>drawAnim('om_idle',state.time,3045,-10,1,false,false,1,c),ue4GL?1:0);
+  if(room===7)queue(-508,c=>drawAnim('om_idle',state.time,4284,-539,1,false,false,1,c),ue4GL?1:0);
   if(room===3&&state.fenceAnim<1)queue(3076,c=>c.drawImage(images['FenceRise_Spritesheet.png'],
     Math.max(0,12-Math.floor(13*state.fenceAnim+1e-8))*64,0,64,64,2826,3043,64,64));
   for(const t of state.torches) {
